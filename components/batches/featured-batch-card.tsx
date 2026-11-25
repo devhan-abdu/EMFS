@@ -57,7 +57,7 @@ export function FeaturedBatchCard({ batch }: { batch: OpenBatchCardData }) {
 
         {/* Action Link Button */}
         <Button size="lg" asChild className="w-full sm:w-auto">
-          <Link href={`/batches/${batch.id}/apply`}>
+          <Link href={`/telegram/batches/${batch.id}/apply`}>
             {!isFull ? (
               <>
                 Apply for this batch

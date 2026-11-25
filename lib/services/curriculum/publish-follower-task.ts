@@ -19,7 +19,7 @@ export async function publishFollowerTask(params: {
     columns: {
       batchId: true,
       activeCatalogSlotId: true,
-      max_pages: true,
+      maxPages: true,
     },
   });
   if (!group) throw new Error('Group not found');
@@ -40,7 +40,7 @@ export async function publishFollowerTask(params: {
     !curriculumStep ||
     !activeBook ||
     curriculumStep.catalogSlotId !== group.activeCatalogSlotId ||
-    curriculumStep.paceSize !== group.max_pages
+    curriculumStep.paceSize !== group.maxPages
   ) {
     throw new Error('Curriculum step does not match the pace group.');
   }

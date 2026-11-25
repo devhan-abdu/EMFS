@@ -1,5 +1,5 @@
 import type { CurrentUser } from '@/lib/auth/session';
-import { getAdminApplicationsWithHandoff } from '@/lib/services/admin/application-handoff';
+import { getAdminApplications } from '@/lib/services/admin/application-status';
 import { getBatchDetail } from '@/lib/services/batches/batch-detail';
 import { listPaceAdminAssignments } from '@/lib/services/admin/pace-admin-assignment';
 import { listPaceGroupsForBatch } from '@/lib/services/pace-groups/pace-group';
@@ -11,7 +11,7 @@ export async function getBatchOverviewData(
 ) {
   const [batch, applications, rawGroups, placementStats] = await Promise.all([
     getBatchDetail(batchId),
-    getAdminApplicationsWithHandoff(batchId, currentUser),
+    getAdminApplications(batchId, currentUser),
     listPaceGroupsForBatch({ batchId, includeArchived: true }),
     getBatchPlacementStats(batchId),
   ]);

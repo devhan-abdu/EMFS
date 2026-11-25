@@ -13,27 +13,23 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import type {
-  AdminApplicationWithHandoff,
-  ApplicationHandoffStatus,
-} from '@/lib/services/admin/application-handoff';
+  AdminApplication,
+  ApplicationStatus,
+} from '@/lib/services/admin/application-status';
 import { ApplicationRowActions } from '@/components/admin/application-row-actions';
 
-const STALE_AFTER_DAYS = 3;
-
-const tabs: { value: ApplicationHandoffStatus | 'all'; label: string }[] = [
+const tabs: { value: ApplicationStatus | 'all'; label: string }[] = [
   { value: 'pending', label: 'Pending' },
-  { value: 'approved_pending_handoff', label: 'Handoff pending' },
+  { value: 'approved', label: 'Approved' },
   { value: 'active', label: 'Active' },
   { value: 'rejected', label: 'Rejected' },
   { value: 'all', label: 'Everyone' },
 ];
 
-function statusClass(status: ApplicationHandoffStatus, stale: boolean): string {
-  const classes: Record<ApplicationHandoffStatus, string> = {
+function statusClass(status: ApplicationStatus): string {
+  const classes: Record<ApplicationStatus, string> = {
     pending: 'bg-gold/20 text-gold-foreground border-gold/30',
-    approved_pending_handoff: stale
-      ? 'bg-destructive/10 text-destructive border-destructive/30'
-      : 'bg-gold/20 text-gold-foreground border-gold/30',
+    approved: 'bg-teal/15 text-teal-foreground border-teal/30',
     active: 'bg-teal/15 text-teal-foreground border-teal/30',
     rejected: 'bg-muted text-muted-foreground border-border',
   };
@@ -41,10 +37,10 @@ function statusClass(status: ApplicationHandoffStatus, stale: boolean): string {
   return classes[status];
 }
 
-function statusLabel(status: ApplicationHandoffStatus): string {
-  const labels: Record<ApplicationHandoffStatus, string> = {
+function statusLabel(status: ApplicationStatus): string {
+  const labels: Record<ApplicationStatus, string> = {
     pending: 'Pending',
-    approved_pending_handoff: 'Handoff pending',
+    approved: 'Approved',
     active: 'Active',
     rejected: 'Rejected',
   };
@@ -56,7 +52,7 @@ export function ApplicationManagementView({
   title,
   description,
 }: {
-  applications: AdminApplicationWithHandoff[];
+  applications: AdminApplication[];
   title: string;
   description: string;
 }) {
@@ -130,60 +126,51 @@ export function ApplicationManagementView({
                           </TableRow>
                         </TableHeader>
                         <TableBody>
-                          {rows.map((app) => {
-                            const stale =
-                              app.status === 'approved_pending_handoff' &&
-                              (app.daysSinceApproved ?? 0) > STALE_AFTER_DAYS;
-                            return (
-                              <TableRow
-                                key={app.id}
-                                className="hover:bg-accent/40"
-                              >
-                                <TableCell className="py-4 pl-6">
-                                  <div className="flex items-center gap-4">
-                                    <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-accent text-xs font-semibold text-accent-foreground">
-                                      {app.name
-                                        .split(' ')
-                                        .map((n) => n[0])
-                                        .join('')}
-                                    </span>
-                                    <div className="min-w-0">
-                                      <p className="whitespace-nowrap font-medium text-foreground">
-                                        {app.name}
-                                      </p>
-                                      <p className="whitespace-nowrap text-xs text-muted-foreground">
-                                        {app.email}
-                                      </p>
-                                    </div>
-                                  </div>
-                                </TableCell>
-                                <TableCell className="whitespace-nowrap text-muted-foreground">
-                                  {app.batch}
-                                </TableCell>
-                                <TableCell className="whitespace-nowrap text-muted-foreground">
-                                  {app.appliedOn}
-                                </TableCell>
-                                <TableCell>
-                                  <span
-                                    className={`inline-flex items-center whitespace-nowrap rounded-full border px-2.5 py-0.5 text-xs font-medium ${statusClass(app.status, stale)}`}
-                                  >
-                                    {statusLabel(app.status)}
-                                    {stale
-                                      ? ` · ${app.daysSinceApproved}d`
-                                      : ''}
+                          {rows.map((app) => (
+                            <TableRow
+                              key={app.id}
+                              className="hover:bg-accent/40"
+                            >
+                              <TableCell className="py-4 pl-6">
+                                <div className="flex items-center gap-4">
+                                  <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-accent text-xs font-semibold text-accent-foreground">
+                                    {app.name
+                                      .split(' ')
+                                      .map((n) => n[0])
+                                      .join('')}
                                   </span>
-                                </TableCell>
-                                <TableCell className="pr-6 text-right">
-                                  <ApplicationRowActions
-                                    status={app.status}
-                                    name={app.name}
-                                    applicationId={app.id}
-                                    handoffBotLink={app.handoffBotLink}
-                                  />
-                                </TableCell>
-                              </TableRow>
-                            );
-                          })}
+                                  <div className="min-w-0">
+                                    <p className="whitespace-nowrap font-medium text-foreground">
+                                      {app.name}
+                                    </p>
+                                    <p className="whitespace-nowrap text-xs text-muted-foreground">
+                                      {app.email}
+                                    </p>
+                                  </div>
+                                </div>
+                              </TableCell>
+                              <TableCell className="whitespace-nowrap text-muted-foreground">
+                                {app.batch}
+                              </TableCell>
+                              <TableCell className="whitespace-nowrap text-muted-foreground">
+                                {app.appliedOn}
+                              </TableCell>
+                              <TableCell>
+                                <span
+                                  className={`inline-flex items-center whitespace-nowrap rounded-full border px-2.5 py-0.5 text-xs font-medium ${statusClass(app.status)}`}
+                                >
+                                  {statusLabel(app.status)}
+                                </span>
+                              </TableCell>
+                              <TableCell className="pr-6 text-right">
+                                <ApplicationRowActions
+                                  status={app.status}
+                                  name={app.name}
+                                  applicationId={app.id}
+                                />
+                              </TableCell>
+                            </TableRow>
+                          ))}
                         </TableBody>
                       </Table>
                     </div>
@@ -191,47 +178,40 @@ export function ApplicationManagementView({
 
                   {/* Mobile: stacked cards, text wraps instead of overflowing */}
                   <div className="min-w-0 space-y-4 md:hidden">
-                    {rows.map((app) => {
-                      const stale =
-                        app.status === 'approved_pending_handoff' &&
-                        (app.daysSinceApproved ?? 0) > STALE_AFTER_DAYS;
-                      return (
-                        <Card
-                          key={app.id}
-                          className="card-soft max-w-full overflow-hidden"
-                        >
-                          <CardContent className="space-y-4 p-4">
-                            <div className="flex items-start justify-between gap-3">
-                              <div className="min-w-0 flex-1">
-                                <p className="truncate font-medium text-foreground">
-                                  {app.name}
-                                </p>
-                                <p className="break-all text-xs text-muted-foreground">
-                                  {app.email}
-                                </p>
-                              </div>
-                              <span
-                                className={`inline-flex shrink-0 items-center whitespace-nowrap rounded-full border px-2.5 py-0.5 text-xs font-medium ${statusClass(app.status, stale)}`}
-                              >
-                                {statusLabel(app.status)}
-                                {stale ? ` · ${app.daysSinceApproved}d` : ''}
-                              </span>
+                    {rows.map((app) => (
+                      <Card
+                        key={app.id}
+                        className="card-soft max-w-full overflow-hidden"
+                      >
+                        <CardContent className="space-y-4 p-4">
+                          <div className="flex items-start justify-between gap-3">
+                            <div className="min-w-0 flex-1">
+                              <p className="truncate font-medium text-foreground">
+                                {app.name}
+                              </p>
+                              <p className="break-all text-xs text-muted-foreground">
+                                {app.email}
+                              </p>
                             </div>
-                            <p className="text-xs text-muted-foreground">
-                              {app.batch} · applied {app.appliedOn}
-                            </p>
-                            <div className="flex flex-wrap gap-2">
-                              <ApplicationRowActions
-                                status={app.status}
-                                name={app.name}
-                                applicationId={app.id}
-                                handoffBotLink={app.handoffBotLink}
-                              />
-                            </div>
-                          </CardContent>
-                        </Card>
-                      );
-                    })}
+                            <span
+                              className={`inline-flex shrink-0 items-center whitespace-nowrap rounded-full border px-2.5 py-0.5 text-xs font-medium ${statusClass(app.status)}`}
+                            >
+                              {statusLabel(app.status)}
+                            </span>
+                          </div>
+                          <p className="text-xs text-muted-foreground">
+                            {app.batch} · applied {app.appliedOn}
+                          </p>
+                          <div className="flex flex-wrap gap-2">
+                            <ApplicationRowActions
+                              status={app.status}
+                              name={app.name}
+                              applicationId={app.id}
+                            />
+                          </div>
+                        </CardContent>
+                      </Card>
+                    ))}
                   </div>
                 </>
               )}

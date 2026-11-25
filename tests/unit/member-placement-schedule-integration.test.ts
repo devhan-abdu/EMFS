@@ -130,6 +130,7 @@ vi.mock('@/db', () => ({
 
 vi.mock('@/lib/auth/authorize', () => ({
   requireSession: mockSession,
+  requireTelegramSession: mockSession,
   AuthzError: class AuthzError extends Error {},
 }));
 
@@ -160,8 +161,8 @@ describe('Member Placement, Schedule, and Daily Progress Integration', () => {
     id: GROUP_A_ID,
     batchId: BATCH_ID,
     name: 'Group 5A (5 p/d)',
-    min_pages: 5,
-    max_pages: 5,
+    minPages: 5,
+    maxPages: 5,
     activeBookId: BOOK_ID,
     archived: false,
   };
@@ -170,8 +171,8 @@ describe('Member Placement, Schedule, and Daily Progress Integration', () => {
     id: GROUP_B_ID,
     batchId: BATCH_ID,
     name: 'Group 10B (10 p/d)',
-    min_pages: 10,
-    max_pages: 10,
+    minPages: 10,
+    maxPages: 10,
     activeBookId: BOOK_ID,
     archived: false,
   };

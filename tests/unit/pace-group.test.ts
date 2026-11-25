@@ -48,8 +48,8 @@ describe('Pace Group Service', () => {
       createPaceGroup({
         batchId: '11111111-1111-1111-1111-111111111111',
         name: 'Group Alpha',
-        min_pages: 10,
-        max_pages: 10,
+        minPages: 10,
+        maxPages: 10,
         overridePlannedCount: false,
       }),
     ).rejects.toThrowError(PaceGroupError);
@@ -71,8 +71,8 @@ describe('Pace Group Service', () => {
       createPaceGroup({
         batchId,
         name: 'group alpha',
-        min_pages: 10,
-        max_pages: 10,
+        minPages: 10,
+        maxPages: 10,
         overridePlannedCount: false,
       }),
     ).rejects.toMatchObject({
@@ -90,8 +90,8 @@ describe('Pace Group Service', () => {
       id: paceGroupId,
       batchId: '11111111-1111-1111-1111-111111111111',
       name: 'Group Alpha',
-      min_pages: 10,
-      max_pages: 10,
+      minPages: 10,
+      maxPages: 10,
       activeCatalogSlotId: '44444444-4444-4444-4444-444444444444',
       archived: false,
     };

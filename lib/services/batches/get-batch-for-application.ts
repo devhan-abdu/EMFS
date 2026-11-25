@@ -3,16 +3,23 @@ import { db } from '@/db';
 import { batches, paceGroups } from '@/db/schema';
 import { findActiveMembershipAnywhere } from '@/lib/services/membership';
 
+export type PaceGroupOption = {
+  id: string;
+  name: string;
+  minPages: number;
+};
 export type BatchForApplication = {
   batch: {
     id: string;
     name: string;
     registrationOpen: boolean;
   } | null;
-  hasSelectablePaceGroups: boolean;
-  existingMembership: { status: string; batchId: string } | null;
+  paceGroups: PaceGroupOption[];
+  existingMembership: {
+    status: string;
+    batchId: string;
+  } | null;
 };
-
 export async function getBatchForApplication(
   batchId: string,
   profileId: string,
@@ -24,8 +31,20 @@ export async function getBatchForApplication(
   ]);
 
   return {
-    batch: batch ?? null,
-    hasSelectablePaceGroups: groups.length > 0,
+    batch: batch
+      ? {
+          id: batch.id,
+          name: batch.name,
+          registrationOpen: batch.registrationOpen,
+        }
+      : null,
+
+    paceGroups: groups.map((group) => ({
+      id: group.id,
+      name: group.name,
+      minPages: group.minPages,
+    })),
+
     existingMembership: existingMembership
       ? {
           status: existingMembership.status,

@@ -147,7 +147,7 @@ export default async function BatchDetailPage({ params }: PageProps) {
               </p>
             </div>
             <Button size="lg" asChild className="shrink-0">
-              <Link href={`/batches/${batch.id}/apply`}>
+              <Link href={`/telegram/batches/${batch.id}/apply`}>
                 {!isFull ? (
                   <>
                     Apply for this batch

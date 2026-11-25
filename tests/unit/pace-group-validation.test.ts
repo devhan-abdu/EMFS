@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   createPaceGroupSchema,
+  normalizePaceGroupInput,
   updatePaceGroupSchema,
 } from '@/lib/validations/pace-group';
 
@@ -13,12 +14,28 @@ describe('pace group page-range validation', () => {
       createPaceGroupSchema.parse({
         batchId,
         name: 'Group Alpha',
-        min_pages: '7',
-        max_pages: '15',
+        minPages: '7',
+        maxPages: '15',
       }),
     ).toMatchObject({
-      min_pages: 7,
-      max_pages: 15,
+      minPages: 7,
+      maxPages: 15,
+    });
+  });
+
+  it('normalizes string page values submitted with legacy field names', () => {
+    expect(
+      createPaceGroupSchema.parse(
+        normalizePaceGroupInput({
+          batchId,
+          name: 'Group Alpha',
+          min_pages: '10',
+          max_pages: '20',
+        }),
+      ),
+    ).toMatchObject({
+      minPages: 10,
+      maxPages: 20,
     });
   });
 
@@ -27,8 +44,8 @@ describe('pace group page-range validation', () => {
       createPaceGroupSchema.safeParse({
         batchId,
         name: 'Group Alpha',
-        min_pages: 20,
-        max_pages: 10,
+        minPages: 20,
+        maxPages: 10,
       }).success,
     ).toBe(false);
   });
@@ -38,8 +55,8 @@ describe('pace group page-range validation', () => {
       createPaceGroupSchema.safeParse({
         batchId,
         name: 'Group Alpha',
-        min_pages: 20,
-        max_pages: 25,
+        minPages: 20,
+        maxPages: 25,
       }).success,
     ).toBe(true);
   });
@@ -48,15 +65,15 @@ describe('pace group page-range validation', () => {
     expect(
       updatePaceGroupSchema.safeParse({
         paceGroupId,
-        min_pages: 15,
-        max_pages: 20,
+        minPages: 15,
+        maxPages: 20,
       }).success,
     ).toBe(true);
     expect(
       updatePaceGroupSchema.safeParse({
         paceGroupId,
-        min_pages: 20,
-        max_pages: 10,
+        minPages: 20,
+        maxPages: 10,
       }).success,
     ).toBe(false);
   });

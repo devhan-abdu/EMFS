@@ -5,21 +5,23 @@ import {
   batches,
   batchMemberships,
   membershipAuditLogs,
+  paceGroups,
   profiles,
 } from '@/db/schema';
 import type { CreateApplicationInput } from '@/lib/validations/application';
 import {
+  activateApproved,
   createBatchMembership,
   NON_TERMINAL_STATUSES,
 } from '@/lib/services/membership';
-import { createHandoffRecord } from '@/lib/services/application/handoff';
 import { addToWaitlist } from './waitlist';
+import { assignMemberToPaceGroup } from '../pace-groups/placement';
 
 export type ApplicationErrorCode =
-  | 'EMAIL_MISMATCH'
+  | 'TELEGRAM_REQUIRED'
   | 'BATCH_NOT_FOUND'
   | 'ALREADY_APPLIED'
-  | 'INVALID_INPUT'
+  | 'INVALID_PACE_GROUP'
   | 'DATABASE_ERROR';
 
 export class ApplicationError extends Error {
@@ -30,26 +32,19 @@ export class ApplicationError extends Error {
     this.name = 'ApplicationError';
   }
 }
-
-export type ApplicationOutcome = 'approved' | 'waitlisted';
+// bc know before application the user telegram id exist
+export type ApplicationOutcome = 'active' | 'waitlisted';
 
 export type CreateApplicationResult = {
   application: typeof applications.$inferSelect;
   outcome: ApplicationOutcome;
+  placed: boolean;
 };
 
 export async function createApplication(
   profileId: string,
-  authEmail: string,
   input: CreateApplicationInput,
 ): Promise<CreateApplicationResult> {
-  if (input.email.trim().toLowerCase() !== authEmail.trim().toLowerCase()) {
-    throw new ApplicationError(
-      'EMAIL_MISMATCH',
-      'Submitted email does not match authenticated user email.',
-    );
-  }
-
   try {
     return await db.transaction(async (tx) => {
       const [batch] = await tx
@@ -64,6 +59,17 @@ export async function createApplication(
           `Batch '${input.batchId}' not found.`,
         );
       }
+
+      const profile = await tx.query.profiles.findFirst({
+        where: eq(profiles.id, profileId),
+      });
+      if (!profile?.telegramUserId) {
+        throw new ApplicationError(
+          'TELEGRAM_REQUIRED',
+          'Open the application from Telegram.',
+        );
+      }
+
       const existingMembership = await tx.query.batchMemberships.findFirst({
         where: and(
           eq(batchMemberships.profileId, profileId),
@@ -78,6 +84,20 @@ export async function createApplication(
         );
       }
 
+      if (input.preferredPaceGroupId) {
+        const group = await tx.query.paceGroups.findFirst({
+          where: and(
+            eq(paceGroups.id, input.preferredPaceGroupId),
+            eq(paceGroups.batchId, input.batchId),
+            eq(paceGroups.archived, false),
+          ),
+        });
+        if (!group)
+          throw new ApplicationError(
+            'INVALID_PACE_GROUP',
+            'That pace group is not available.',
+          );
+      }
       const [{ activeCount }] = await tx
         .select({
           activeCount: count(),
@@ -98,7 +118,6 @@ export async function createApplication(
           firstName: input.firstName,
           fatherName: input.fatherName,
           grandfatherName: input.grandfatherName ?? null,
-          telegramUsername: input.telegramUsername,
           phone: input.phoneNumber,
           updatedAt: new Date(),
         })
@@ -112,14 +131,13 @@ export async function createApplication(
           firstName: input.firstName,
           fatherName: input.fatherName,
           grandfatherName: input.grandfatherName ?? null,
-          email: input.email,
-          telegramUsername: input.telegramUsername,
+          email: profile.telegramUsername ?? `tg-${profile.telegramUserId}`,
+          telegramUsername: profile.telegramUsername,
           phoneNumber: input.phoneNumber,
-          paceGroup: input.paceGroup,
+          preferredPaceGroupId: input.preferredPaceGroupId ?? null,
+          requestedPagesPerDay: input.requestedPagesPerDay ?? null,
         })
         .returning();
-
-      let outcome: ApplicationOutcome;
 
       if (batch.registrationOpen && capacityRemains) {
         await createBatchMembership(profileId, input.batchId, 'approved', tx);
@@ -145,25 +163,32 @@ export async function createApplication(
           timestamp: new Date(),
         });
 
-        await createHandoffRecord(
-          {
-            applicationId: application.id,
-          },
+        await activateApproved(
+          profileId,
+          input.batchId,
+          null,
+          'Activated: Telegram identity verified at application',
           tx,
         );
 
-        return {
-          application,
-          outcome: 'approved',
-        };
+        let placed = false;
+        if (input.preferredPaceGroupId) {
+          await assignMemberToPaceGroup(
+            {
+              batchId: input.batchId,
+              profileId,
+              paceGroupId: input.preferredPaceGroupId,
+            },
+            null,
+            tx,
+          );
+          placed = true;
+        }
+        return { application, outcome: 'active' as const, placed };
       }
 
       await addToWaitlist(profileId, input.batchId, tx);
-
-      return {
-        application,
-        outcome: 'waitlisted',
-      };
+      return { application, outcome: 'waitlisted' as const, placed: false };
     });
   } catch (error) {
     if (error instanceof ApplicationError) {

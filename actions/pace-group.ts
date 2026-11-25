@@ -11,6 +11,7 @@ import {
   PaceGroupError,
 } from '@/lib/services/pace-groups/pace-group';
 import {
+  normalizePaceGroupInput,
   createPaceGroupSchema,
   updatePaceGroupSchema,
   archivePaceGroupSchema,
@@ -18,7 +19,9 @@ import {
 } from '@/lib/validations/pace-group';
 
 export async function createPaceGroupAction(rawInput: unknown) {
-  const parsed = createPaceGroupSchema.safeParse(rawInput);
+  const parsed = createPaceGroupSchema.safeParse(
+    normalizePaceGroupInput(rawInput),
+  );
   if (!parsed.success) {
     return { ok: false as const, errors: parsed.error.flatten() };
   }
@@ -44,7 +47,7 @@ export async function createPaceGroupAction(rawInput: unknown) {
           ok: false as const,
           errors: {
             formErrors: [],
-            fieldErrors: { min_pages: [e.message] },
+            fieldErrors: { minPages: [e.message] },
           },
         };
       }
@@ -72,7 +75,9 @@ export async function createPaceGroupAction(rawInput: unknown) {
 }
 
 export async function updatePaceGroupAction(rawInput: unknown) {
-  const parsed = updatePaceGroupSchema.safeParse(rawInput);
+  const parsed = updatePaceGroupSchema.safeParse(
+    normalizePaceGroupInput(rawInput),
+  );
   if (!parsed.success) {
     return { ok: false as const, errors: parsed.error.flatten() };
   }
@@ -100,7 +105,7 @@ export async function updatePaceGroupAction(rawInput: unknown) {
         ok: false as const,
         errors: {
           formErrors: [],
-          fieldErrors: { min_pages: [e.message] },
+          fieldErrors: { minPages: [e.message] },
         },
       };
     }

@@ -353,8 +353,8 @@ async function ensurePaceGroup(
     id: paceGroupId,
     batchId,
     name,
-    min_pages: minPages,
-    max_pages: maxPages,
+    minPages,
+    maxPages,
     activeCatalogSlotId: initialSlot.id,
   });
 
@@ -362,8 +362,8 @@ async function ensurePaceGroup(
     id: paceGroupId,
     batchId,
     name,
-    min_pages: minPages,
-    max_pages: maxPages,
+    minPages,
+    maxPages,
   } as typeof paceGroups.$inferSelect;
 }
 

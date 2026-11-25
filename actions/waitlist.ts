@@ -3,7 +3,7 @@
 import {
   AuthzError,
   requireBatchAccess,
-  requireSession,
+  requireTelegramSession,
 } from '@/lib/auth/authorize';
 import {
   createWaitlistSchema,
@@ -19,7 +19,7 @@ import {
 export async function joinWaitlistAction(input: unknown) {
   let currentUser;
   try {
-    currentUser = await requireSession();
+    currentUser = await requireTelegramSession();
   } catch (e) {
     return {
       ok: false as const,
@@ -55,7 +55,7 @@ export async function joinWaitlistAction(input: unknown) {
 export async function leaveWaitlistAction(input: unknown) {
   let currentUser;
   try {
-    currentUser = await requireSession();
+    currentUser = await requireTelegramSession();
   } catch (e) {
     return {
       ok: false as const,

@@ -27,8 +27,8 @@ describe('resolveTodayTask', () => {
     mocks.findPaceGroup.mockResolvedValue({
       id: 'group-1',
       activeCatalogSlotId: 'slot-2',
-      min_pages: 5,
-      max_pages: 5,
+      minPages: 5,
+      maxPages: 5,
     });
     mocks.findBook.mockResolvedValue({
       id: 'edition-2-en',

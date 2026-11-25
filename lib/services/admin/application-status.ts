@@ -1,21 +1,13 @@
 import { and, desc, eq, inArray, type SQL } from 'drizzle-orm';
 
 import { db } from '@/db';
-import {
-  applications,
-  batches,
-  batchMemberships,
-  handoffRecords,
-  profiles,
-} from '@/db/schema';
-import { buildTelegramStartLink } from '@/lib/telegram/add-to-group';
+import { applications, batches, batchMemberships, profiles } from '@/db/schema';
 import type { CurrentUser } from '@/lib/auth/session';
 import { getAuthorizedBatchIds } from '@/lib/auth/authorize';
 
-export type ApplicationHandoffStatus =
-  'pending' | 'approved_pending_handoff' | 'active' | 'rejected';
+export type ApplicationStatus = 'pending' | 'approved' | 'active' | 'rejected';
 
-export type AdminApplicationWithHandoff = {
+export type AdminApplication = {
   id: string;
   profileId: string;
   batchId: string;
@@ -23,30 +15,22 @@ export type AdminApplicationWithHandoff = {
   email: string;
   batch: string;
   appliedOn: string;
-  status: ApplicationHandoffStatus;
-  handoffIssuedAt: Date | null;
-  handoffUsedAt: Date | null;
-  telegramChatId: number | null;
-  handoffBotLink: string | null;
-  daysSinceApproved: number | null;
+  status: ApplicationStatus;
 };
 
 function deriveStatus(
   membershipStatus: string | null | undefined,
-  handoffUsedAt: Date | null | undefined,
-): ApplicationHandoffStatus {
+): ApplicationStatus {
   if (!membershipStatus || membershipStatus === 'applied') return 'pending';
   if (membershipStatus === 'rejected') return 'rejected';
-  if (membershipStatus === 'approved') {
-    return handoffUsedAt ? 'active' : 'approved_pending_handoff';
-  }
+  if (membershipStatus === 'approved') return 'approved';
   return 'active';
 }
 
-export async function getAdminApplicationsWithHandoff(
+export async function getAdminApplications(
   batchId?: string,
   userContext?: CurrentUser,
-): Promise<AdminApplicationWithHandoff[]> {
+): Promise<AdminApplication[]> {
   const conditions: SQL[] = [];
 
   if (userContext) {
@@ -79,37 +63,24 @@ export async function getAdminApplicationsWithHandoff(
       firstName: profiles.firstName,
       fatherName: profiles.fatherName,
       membershipStatus: batchMemberships.status,
-      handoffCode: handoffRecords.code,
-      handoffIssuedAt: handoffRecords.issuedAt,
-      handoffUsedAt: handoffRecords.usedAt,
-      telegramChatId: handoffRecords.telegramChatId,
     })
     .from(applications)
     .leftJoin(batches, eq(applications.batchId, batches.id))
     .leftJoin(profiles, eq(applications.profileId, profiles.id))
     .leftJoin(
       batchMemberships,
-      eq(batchMemberships.profileId, applications.profileId),
-    )
-    .leftJoin(
-      handoffRecords,
-      eq(handoffRecords.applicationId, applications.id),
+      and(
+        eq(batchMemberships.profileId, applications.profileId),
+        eq(batchMemberships.batchId, applications.batchId),
+      ),
     );
 
   const rows = await (conditions.length > 0
     ? query.where(and(...conditions)).orderBy(desc(applications.createdAt))
     : query.orderBy(desc(applications.createdAt)));
 
-  const now = Date.now();
-
   return rows.map((row) => {
-    const status = deriveStatus(row.membershipStatus, row.handoffUsedAt);
-    const daysSinceApproved = row.handoffIssuedAt
-      ? Math.floor(
-          (now - new Date(row.handoffIssuedAt).getTime()) /
-            (1000 * 60 * 60 * 24),
-        )
-      : null;
+    const status = deriveStatus(row.membershipStatus);
 
     return {
       id: row.id,
@@ -122,17 +93,6 @@ export async function getAdminApplicationsWithHandoff(
       batch: row.batchName ?? '—',
       appliedOn: new Date(row.createdAt).toLocaleDateString(),
       status,
-      handoffIssuedAt: row.handoffIssuedAt ?? null,
-      handoffUsedAt: row.handoffUsedAt ?? null,
-      telegramChatId:
-        row.telegramChatId === null || row.telegramChatId === undefined
-          ? null
-          : Number(row.telegramChatId),
-      handoffBotLink:
-        status === 'approved_pending_handoff' && row.handoffCode
-          ? buildTelegramStartLink(row.handoffCode)
-          : null,
-      daysSinceApproved,
     };
   });
 }

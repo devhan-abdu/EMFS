@@ -36,8 +36,8 @@ export type PaceGroupRow = {
   id: string;
   batchId: string;
   name: string;
-  min_pages: number;
-  max_pages: number;
+  minPages: number;
+  maxPages: number;
   archived: boolean;
 };
 
@@ -45,8 +45,8 @@ const PACE_GROUP_RETURNING = {
   id: paceGroups.id,
   batchId: paceGroups.batchId,
   name: paceGroups.name,
-  min_pages: paceGroups.min_pages,
-  max_pages: paceGroups.max_pages,
+  minPages: paceGroups.minPages,
+  maxPages: paceGroups.maxPages,
   archived: paceGroups.archived,
 };
 
@@ -69,9 +69,9 @@ export async function createPaceGroupInTransaction(
   tx: DbTransaction,
   input: CreatePaceGroupInput,
 ): Promise<PaceGroupRow> {
-  const { batchId, name, min_pages, max_pages, overridePlannedCount } = input;
+  const { batchId, name, minPages, maxPages, overridePlannedCount } = input;
 
-  if (min_pages > max_pages) {
+  if (minPages > maxPages) {
     throw new PaceGroupError(
       'INVALID_PACE_RANGE',
       'Minimum pages cannot exceed maximum pages.',
@@ -158,8 +158,8 @@ export async function createPaceGroupInTransaction(
       .values({
         batchId,
         name: name.trim(),
-        min_pages,
-        max_pages,
+        minPages,
+        maxPages,
         activeCatalogSlotId: initialSlot.id,
       })
       .returning(PACE_GROUP_RETURNING);
@@ -179,15 +179,15 @@ export async function createPaceGroupInTransaction(
 export async function updatePaceGroup(
   input: UpdatePaceGroupInput,
 ): Promise<PaceGroupRow> {
-  const { paceGroupId, name, min_pages, max_pages } = input;
+  const { paceGroupId, name, minPages, maxPages } = input;
 
   const existing = await getPaceGroupById(paceGroupId);
   if (!existing) {
     throw new PaceGroupError('PACE_GROUP_NOT_FOUND', 'Pace group not found.');
   }
 
-  const nextMinPages = min_pages ?? existing.min_pages;
-  const nextMaxPages = max_pages ?? existing.max_pages;
+  const nextMinPages = minPages ?? existing.minPages;
+  const nextMaxPages = maxPages ?? existing.maxPages;
   if (nextMinPages > nextMaxPages) {
     throw new PaceGroupError(
       'INVALID_PACE_RANGE',
@@ -221,8 +221,8 @@ export async function updatePaceGroup(
       .update(paceGroups)
       .set({
         ...(name !== undefined ? { name: name.trim() } : {}),
-        ...(min_pages !== undefined ? { min_pages } : {}),
-        ...(max_pages !== undefined ? { max_pages } : {}),
+        ...(minPages !== undefined ? { minPages } : {}),
+        ...(maxPages !== undefined ? { maxPages } : {}),
         updatedAt: new Date(),
       })
       .where(eq(paceGroups.id, paceGroupId))

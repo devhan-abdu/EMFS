@@ -18,17 +18,31 @@ const {
 
 vi.mock("server-only", () => ({}));
 
-vi.mock("@/lib/auth/authorize", () => ({
-  requireSession: mockRequireSession,
-  AuthzError: class AuthzError extends Error {
+vi.mock("@/lib/auth/authorize", () => {
+  class AuthzError extends Error {
     code: string;
     constructor(code: string, message: string) {
       super(message);
       this.code = code;
       this.name = "AuthzError";
     }
-  },
-}));
+  }
+
+  return {
+    requireSession: mockRequireSession,
+    requireTelegramSession: async () => {
+      const user = await mockRequireSession();
+      if (user.via !== "telegram") {
+        throw new AuthzError(
+          "FORBIDDEN",
+          "Please open EMFSC through Telegram.",
+        );
+      }
+      return user;
+    },
+    AuthzError,
+  };
+});
 
 vi.mock("@/lib/services/daily-progress", () => ({
   recordDailyProgressForProfile: mockRecordDailyProgressForProfile,
@@ -63,6 +77,7 @@ describe("Daily Progress Server Actions - Security & Mutation Boundary", () => {
   const sessionUser = {
     authUserId: "auth-user-1",
     email: "member@example.com",
+    via: "telegram",
     profile: {
       id: validProfileId,
       authUserId: "auth-user-1",

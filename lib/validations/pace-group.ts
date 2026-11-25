@@ -9,20 +9,35 @@ const maxPagesSchema = z.coerce
   .int('Maximum pages must be a whole number')
   .min(1, 'Maximum pages must be at least 1');
 
+export function normalizePaceGroupInput(input: unknown): unknown {
+  if (typeof input !== 'object' || input === null || Array.isArray(input)) {
+    return input;
+  }
+
+  const fields = input as Record<string, unknown>;
+  const { min_pages, max_pages, ...rest } = fields;
+
+  return {
+    ...rest,
+    minPages: fields.minPages ?? min_pages,
+    maxPages: fields.maxPages ?? max_pages,
+  };
+}
+
 export const createPaceGroupBaseSchema = z.object({
   batchId: z.string().uuid('Invalid batch ID'),
   name: z.string().trim().min(1, 'Group name is required').max(100),
-  min_pages: minPagesSchema,
-  max_pages: maxPagesSchema,
+  minPages: minPagesSchema,
+  maxPages: maxPagesSchema,
   /** Deliberate override of the batch's planned pace-group count. */
   overridePlannedCount: z.boolean().optional().default(false),
 });
 
 export const createPaceGroupSchema = createPaceGroupBaseSchema.refine(
-  (value) => value.min_pages <= value.max_pages,
+  (value) => value.minPages <= value.maxPages,
   {
     message: 'Minimum pages cannot exceed maximum pages',
-    path: ['min_pages'],
+    path: ['minPages'],
   },
 );
 export type CreatePaceGroupInput = z.infer<typeof createPaceGroupSchema>;
@@ -36,17 +51,17 @@ export const updatePaceGroupSchema = z
       .min(1, 'Group name is required')
       .max(100)
       .optional(),
-    min_pages: minPagesSchema.optional(),
-    max_pages: maxPagesSchema.optional(),
+    minPages: minPagesSchema.optional(),
+    maxPages: maxPagesSchema.optional(),
   })
   .refine(
     (value) =>
-      value.min_pages === undefined ||
-      value.max_pages === undefined ||
-      value.min_pages <= value.max_pages,
+      value.minPages === undefined ||
+      value.maxPages === undefined ||
+      value.minPages <= value.maxPages,
     {
       message: 'Minimum pages cannot exceed maximum pages',
-      path: ['min_pages'],
+      path: ['minPages'],
     },
   );
 export type UpdatePaceGroupInput = z.infer<typeof updatePaceGroupSchema>;

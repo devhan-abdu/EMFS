@@ -12,6 +12,7 @@ import { Button } from '@/components/ui/button';
 import { OpenBatchCard } from '@/components/batches/open-batch-card';
 import { FeaturedBatchCard } from '@/components/batches/featured-batch-card';
 import { getOpenBatchesForPublic } from '@/lib/services/batches/batch-public';
+import { buildTelegramMiniAppUrl } from '@/lib/telegram/mini-app-links';
 
 export const metadata: Metadata = {
   title: 'EMFSC Book Shelf — Read together, grow together',
@@ -98,7 +99,7 @@ export default async function Home() {
 
                 {firstOpenBatch ? (
                   <Button size="lg" variant="outline" asChild>
-                    <Link href={`/batches/${firstOpenBatch.id}/apply`}>
+                    <Link href={`/telegram/batches/${firstOpenBatch.id}/apply`}>
                       Apply to batch
                     </Link>
                   </Button>
