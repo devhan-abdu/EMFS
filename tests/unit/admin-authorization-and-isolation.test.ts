@@ -68,7 +68,7 @@ import {
 import type { CurrentUser } from '@/lib/auth/session';
 import type { Profile } from '@/db/schema';
 import { getAdminApplications } from '@/lib/services/admin/services';
-import { getAdminApplicationsWithHandoff } from '@/lib/services/admin/application-handoff';
+import { getAdminApplications as getAdminApplicationStatuses } from '@/lib/services/admin/application-status';
 import { toggleRegistrationAction } from '@/actions/batch-toggle';
 import { reviewApplicationAction } from '@/actions/application-review';
 import { createMembershipAction } from '@/actions/membership';
@@ -269,11 +269,11 @@ describe('Admin Authorization & Data Isolation Security Suite', () => {
       );
     });
 
-    it('getAdminApplicationsWithHandoff blocks client-controlled scope bypass for unassigned batch', async () => {
+    it('getAdminApplications blocks client-controlled scope bypass for unassigned batch', async () => {
       mockFindManyBatchAdmins.mockResolvedValueOnce([{ batchId: BATCH_1_ID }]);
 
       // Batch 1 admin tries to query Batch 2 applications via ?batch=BATCH_2_ID
-      const apps = await getAdminApplicationsWithHandoff(
+      const apps = await getAdminApplicationStatuses(
         BATCH_2_ID,
         BATCH_1_ADMIN_USER,
       );

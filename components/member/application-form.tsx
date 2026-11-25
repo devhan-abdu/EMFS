@@ -27,29 +27,35 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 
-import { PACE_GROUP_PREFERENCES } from '@/db/schema/applications';
+type PaceGroup = {
+  id: string;
+  name: string;
+  minPages: number;
+};
 
 export function ApplicationForm({
   batchId,
-  showPacePreference,
-  defaultEmail,
+  paceGroups,
+  defaults,
 }: {
   batchId: string;
-  showPacePreference: boolean;
-  defaultEmail?: string;
+  paceGroups: PaceGroup[];
+  defaults: {
+    firstName: string;
+    fatherName: string;
+  };
 }) {
   const router = useRouter();
 
   const initialState: FormState = {
     values: {
       batchId,
-      firstName: '',
-      fatherName: '',
+      firstName: defaults.firstName,
+      fatherName: defaults.fatherName,
       grandfatherName: '',
-      email: defaultEmail ?? '',
-      telegramUsername: '',
       phoneNumber: '',
-      paceGroup: showPacePreference ? PACE_GROUP_PREFERENCES[0] : undefined,
+      preferredPaceGroupId: paceGroups[0]?.id,
+      requestedPagesPerDay: undefined,
     },
     errors: null,
     formError: null,
@@ -61,22 +67,27 @@ export function ApplicationForm({
     FormData
   >(submitApplicationAction, initialState);
 
+  const [choice, setChoice] = React.useState(paceGroups[0]?.id ?? 'none');
+
+  const selectedGroup = paceGroups.find((group) => group.id === choice);
+
+  const showCustom = paceGroups.length === 0 || choice === 'none';
+
   React.useEffect(() => {
     if (formState.success) {
       toast.success('Application submitted successfully!');
-
-      router.push('/me');
-      router.refresh();
+      router.replace('/me');
     }
 
     if (formState.formError) {
       toast.error(formState.formError);
     }
-  }, [formState.success, formState.formError, batchId, router]);
+  }, [formState.success, formState.formError, router]);
 
   return (
     <Form action={formAction} className="space-y-6">
       <input type="hidden" name="batchId" value={batchId} />
+      <input type="hidden" name="paceChoice" value={choice} />
 
       <FieldGroup>
         {/* First name */}
@@ -136,43 +147,7 @@ export function ApplicationForm({
           )}
         </Field>
 
-        {/* Email */}
-        <Field data-invalid={!!formState.errors?.email?.length}>
-          <FieldLabel htmlFor="email">Email</FieldLabel>
-
-          <Input
-            id="email"
-            name="email"
-            type="email"
-            autoComplete="email"
-            defaultValue={formState.values?.email}
-            readOnly
-          />
-
-          {formState.errors?.email && (
-            <FieldError>{formState.errors.email[0]}</FieldError>
-          )}
-        </Field>
-
-        {/* Telegram */}
-        <Field data-invalid={!!formState.errors?.telegramUsername?.length}>
-          <FieldLabel htmlFor="telegramUsername">Telegram username</FieldLabel>
-
-          <Input
-            id="telegramUsername"
-            name="telegramUsername"
-            autoComplete="off"
-            defaultValue={formState.values?.telegramUsername}
-            disabled={pending}
-            placeholder="@yourusername"
-          />
-
-          {formState.errors?.telegramUsername && (
-            <FieldError>{formState.errors.telegramUsername[0]}</FieldError>
-          )}
-        </Field>
-
-        {/* Phone */}
+        {/* Phone number */}
         <Field data-invalid={!!formState.errors?.phoneNumber?.length}>
           <FieldLabel htmlFor="phoneNumber">Phone number</FieldLabel>
 
@@ -184,6 +159,7 @@ export function ApplicationForm({
             defaultValue={formState.values?.phoneNumber}
             disabled={pending}
             placeholder="0911234567"
+            aria-invalid={!!formState.errors?.phoneNumber?.length}
           />
 
           {formState.errors?.phoneNumber && (
@@ -191,40 +167,79 @@ export function ApplicationForm({
           )}
         </Field>
 
-        {/* Pace */}
-        {showPacePreference && (
-          <Field data-invalid={!!formState.errors?.paceGroup?.length}>
-            <FieldLabel htmlFor="paceGroup">Pace preference</FieldLabel>
+        {/* Pace preference */}
+        {paceGroups.length > 0 && (
+          <Field>
+            <FieldLabel htmlFor="paceChoice">Preferred reading pace</FieldLabel>
 
             <Select
-              name="paceGroup"
-              defaultValue={formState.values?.paceGroup}
+              value={choice}
+              onValueChange={(value) => setChoice(value ?? 'none')}
               disabled={pending}
             >
-              <SelectTrigger id="paceGroup" className="w-full">
-                <SelectValue placeholder="Select pace preference" />
+              <SelectTrigger id="paceChoice">
+                <SelectValue placeholder="Choose your reading pace">
+                  {choice === 'none'
+                    ? 'None of these fit me'
+                    : selectedGroup
+                      ? `${selectedGroup.name} · ${selectedGroup.minPages} pages/day`
+                      : 'Choose your reading pace'}
+                </SelectValue>
               </SelectTrigger>
 
               <SelectContent>
-                {PACE_GROUP_PREFERENCES.map((pace) => (
-                  <SelectItem key={pace} value={pace}>
-                    {pace} pages / day
+                {paceGroups.map((group) => (
+                  <SelectItem key={group.id} value={group.id}>
+                    {group.name} · {group.minPages} pages/day
                   </SelectItem>
                 ))}
+
+                <SelectItem value="none">None of these fit me</SelectItem>
               </SelectContent>
             </Select>
 
             <FieldDescription>
               This is a preference, not a placement. An admin confirms your
-              group after activation.
+              group after approval.
             </FieldDescription>
+          </Field>
+        )}
 
-            {formState.errors?.paceGroup && (
-              <FieldError>{formState.errors.paceGroup[0]}</FieldError>
+        {/* Custom reading pace */}
+        {showCustom && (
+          <Field
+            data-invalid={!!formState.errors?.requestedPagesPerDay?.length}
+          >
+            <FieldLabel htmlFor="requestedPagesPerDay">
+              Pages per day you can read
+            </FieldLabel>
+
+            <Input
+              id="requestedPagesPerDay"
+              name="requestedPagesPerDay"
+              type="number"
+              min={1}
+              max={100}
+              defaultValue={formState.values?.requestedPagesPerDay}
+              disabled={pending}
+              placeholder="e.g. 5"
+              aria-invalid={!!formState.errors?.requestedPagesPerDay?.length}
+            />
+
+            {formState.errors?.requestedPagesPerDay && (
+              <FieldError>
+                {formState.errors.requestedPagesPerDay[0]}
+              </FieldError>
             )}
           </Field>
         )}
       </FieldGroup>
+
+      {formState.formError && (
+        <p className="text-sm text-destructive" role="alert">
+          {formState.formError}
+        </p>
+      )}
 
       <Button type="submit" className="w-full" disabled={pending}>
         {pending ? 'Submitting...' : 'Submit application'}

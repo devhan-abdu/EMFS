@@ -914,8 +914,8 @@ describe('Comprehensive End-to-End QA & Security Suite: Member Placement & Group
         id: GROUP_10_ID,
         batchId: BATCH_ID,
         name: 'Group 10 (10 p/d)',
-        min_pages: 10,
-        max_pages: 10,
+        minPages: 10,
+        maxPages: 10,
         activeBookId: 'book-1',
         archived: false,
       } as never);

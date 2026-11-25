@@ -308,7 +308,7 @@ export async function validateDailyProgressEligibility(
 
   if (
     curriculumStep.catalogSlotId !== book.catalogSlotId ||
-    curriculumStep.paceSize !== paceGroup.max_pages
+    curriculumStep.paceSize !== paceGroup.maxPages
   ) {
     throw new DailyProgressError(
       'TASK_GROUP_MISMATCH',

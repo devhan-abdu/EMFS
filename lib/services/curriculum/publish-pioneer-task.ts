@@ -26,8 +26,8 @@ export async function createAndPublishPioneerTask(params: {
         id: true,
         batchId: true,
         activeCatalogSlotId: true,
-        min_pages: true,
-        max_pages: true,
+        minPages: true,
+        maxPages: true,
       },
     });
     if (!group) throw new Error('Group not found');
@@ -44,11 +44,11 @@ export async function createAndPublishPioneerTask(params: {
     const isFinalPartialRange = params.endPage === book.pageCount;
     if (
       params.startPage > params.endPage ||
-      pageSpan > group.max_pages ||
-      (pageSpan < group.min_pages && !isFinalPartialRange)
+      pageSpan > group.maxPages ||
+      (pageSpan < group.minPages && !isFinalPartialRange)
     ) {
       throw new Error(
-        `Task must include between ${group.min_pages} and ${group.max_pages} pages, except for a final partial range.`,
+        `Task must include between ${group.minPages} and ${group.maxPages} pages, except for a final partial range.`,
       );
     }
 
@@ -56,7 +56,7 @@ export async function createAndPublishPioneerTask(params: {
       .insert(curriculumSteps)
       .values({
         catalogSlotId: group.activeCatalogSlotId,
-        paceSize: group.max_pages,
+        paceSize: group.maxPages,
         stepNumber: params.stepNumber,
         imageUrl: params.imageUrl ?? null,
         sourceBatchId: group.batchId,

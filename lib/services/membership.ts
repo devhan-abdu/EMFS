@@ -308,63 +308,45 @@ export async function reenterBatchMembership(
   });
 }
 
-export async function activateMembership(
-  applicationId: string,
+
+
+export async function activateApproved(
+  profileId: string,
+  batchId: string,
   actorId: string | null,
+  reason: string,
   executor: DbOrTx = db,
 ) {
-  const runActivation = async (tx: DbOrTx) => {
-    const application = await tx.query.applications.findFirst({
-      where: eq(applications.id, applicationId),
-    });
-
-    if (!application) {
-      throw new MembershipError(
-        'NOT_FOUND',
-        `Application '${applicationId}' not found.`,
-      );
-    }
-
-    const membership = await tx.query.batchMemberships.findFirst({
-      where: and(
-        eq(batchMemberships.profileId, application.profileId),
-        eq(batchMemberships.batchId, application.batchId),
-        eq(batchMemberships.status, 'approved'),
-      ),
-    });
-
-    if (!membership) {
-      throw new MembershipError(
-        'INVALID_TRANSITION',
-        'No approved membership found for this application.',
-      );
-    }
-
+  const run = async (tx: DbOrTx) => {
     const [updated] = await tx
       .update(batchMemberships)
       .set({ status: 'active' })
-      .where(eq(batchMemberships.id, membership.id))
+      .where(
+        and(
+          eq(batchMemberships.profileId, profileId),
+          eq(batchMemberships.batchId, batchId),
+          eq(batchMemberships.status, 'approved'),
+        ),
+      )
       .returning();
-
+    if (!updated)
+      throw new MembershipError(
+        'INVALID_TRANSITION',
+        'No approved membership to activate.',
+      );
     await tx.insert(membershipAuditLogs).values({
-      memberId: application.profileId,
+      memberId: profileId,
       fromState: 'approved',
       toState: 'active',
-      fromBatchId: application.batchId,
-      toBatchId: application.batchId,
+      fromBatchId: batchId,
+      toBatchId: batchId,
       actorId,
-      reason: 'Activated after Telegram bot link confirmed',
+      reason,
       timestamp: new Date(),
     });
-
     return updated;
   };
-
-  if (executor === db) {
-    return await db.transaction(async (tx) => runActivation(tx));
-  }
-
-  return await runActivation(executor);
+  return executor === db ? db.transaction(run) : run(executor);
 }
 
 export async function findActiveMembershipAnywhere(

@@ -1,6 +1,6 @@
 'use server';
 
-import { requireSession } from '@/lib/auth/authorize';
+import { getCurrentUser } from '@/lib/auth/session';
 
 import {
   createApplicationSchema,
@@ -12,32 +12,56 @@ import {
   ApplicationError,
 } from '@/lib/services/application/application';
 
-import { PaceGroupPreference } from '@/db/schema';
+const str = (fd: FormData, key: string) => {
+  const value = fd.get(key);
+
+  return typeof value === 'string' && value.trim() ? value.trim() : undefined;
+};
 
 export async function submitApplicationAction(
   _prevState: FormState,
   formData: FormData,
 ): Promise<FormState> {
-  const rawPaceGroup = formData.get('paceGroup');
+  const choice = str(formData, 'paceChoice');
+  const requestedPagesPerDay = str(formData, 'requestedPagesPerDay');
 
-  const paceGroup =
-    rawPaceGroup && rawPaceGroup !== 'undefined' && rawPaceGroup !== ''
-      ? (String(rawPaceGroup) as PaceGroupPreference)
-      : undefined;
-
-  const values = {
-    batchId: String(formData.get('batchId') ?? ''),
-    firstName: String(formData.get('firstName') ?? ''),
-    fatherName: String(formData.get('fatherName') ?? ''),
-    grandfatherName:
-      String(formData.get('grandfatherName') ?? '').trim() || undefined,
-    email: String(formData.get('email') ?? ''),
-    telegramUsername: String(formData.get('telegramUsername') ?? ''),
-    phoneNumber: String(formData.get('phoneNumber') ?? ''),
-    paceGroup,
+  const values: NonNullable<FormState['values']> = {
+    batchId: str(formData, 'batchId') ?? '',
+    firstName: str(formData, 'firstName') ?? '',
+    fatherName: str(formData, 'fatherName') ?? '',
+    grandfatherName: str(formData, 'grandfatherName'),
+    phoneNumber: str(formData, 'phoneNumber') ?? '',
+    preferredPaceGroupId: choice && choice !== 'none' ? choice : undefined,
+    requestedPagesPerDay:
+      !choice || choice === 'none'
+        ? requestedPagesPerDay === undefined
+          ? undefined
+          : Number(requestedPagesPerDay)
+        : undefined,
   };
 
-  const result = createApplicationSchema.safeParse(values);
+  const currentUser = await getCurrentUser();
+
+  if (!currentUser || currentUser.via !== 'telegram') {
+    return {
+      values,
+      errors: null,
+      formError: 'Please open EMFSC through Telegram.',
+      success: false,
+    };
+  }
+
+  const applicationInput = {
+    batchId: values.batchId,
+    firstName: values.firstName,
+    fatherName: values.fatherName,
+    grandfatherName: values.grandfatherName,
+    phoneNumber: values.phoneNumber,
+    preferredPaceGroupId: values.preferredPaceGroupId,
+    requestedPagesPerDay: values.requestedPagesPerDay,
+  };
+
+  const result = createApplicationSchema.safeParse(applicationInput);
 
   if (!result.success) {
     return {
@@ -49,16 +73,10 @@ export async function submitApplicationAction(
   }
 
   try {
-    const currentUser = await requireSession();
-
-    await createApplication(
-      currentUser.profile.id,
-      currentUser.email,
-      result.data,
-    );
+    await createApplication(currentUser.profile.id, result.data);
 
     return {
-      values,
+      values: {},
       errors: null,
       formError: null,
       success: true,
@@ -78,10 +96,7 @@ export async function submitApplicationAction(
     return {
       values,
       errors: null,
-      formError:
-        error instanceof Error
-          ? error.message
-          : 'Unable to submit application.',
+      formError: 'Unable to submit your application. Please try again.',
       success: false,
     };
   }

@@ -71,7 +71,7 @@ export function PaceGroupFormDialog({
 
         {open && (
           <PaceGroupForm
-            key={initial?.id ?? 'create'}
+            key={initial?.id ?? discovery?.id ?? 'create'}
             batchId={batchId}
             initial={initial}
             discovery={discovery}
@@ -104,12 +104,16 @@ function PaceGroupForm({
   onClose: () => void;
 }) {
   const isEdit = Boolean(initial);
-  const [name, setName] = React.useState(initial?.name ?? '');
+  const [name, setName] = React.useState(
+    discovery
+      ? (discovery.topicName ?? `Telegram topic #${discovery.messageThreadId}`)
+      : (initial?.name ?? ''),
+  );
   const [minPages, setMinPages] = React.useState(
-    String(initial?.min_pages ?? 10),
+    String(initial?.minPages ?? 10),
   );
   const [maxPages, setMaxPages] = React.useState(
-    String(initial?.max_pages ?? 20),
+    String(initial?.maxPages ?? 20),
   );
   const [state, formAction, isPending] = React.useActionState<
     PaceGroupFormState,
@@ -119,8 +123,8 @@ function PaceGroupForm({
       const input = {
         batchId,
         name: String(formData.get('name') ?? ''),
-        min_pages: String(formData.get('min_pages') ?? ''),
-        max_pages: String(formData.get('max_pages') ?? ''),
+        minPages: String(formData.get('minPages') ?? ''),
+        maxPages: String(formData.get('maxPages') ?? ''),
       };
       const result = isEdit
         ? await updatePaceGroupAction({
@@ -174,7 +178,10 @@ function PaceGroupForm({
             id="pg-name"
             name="name"
             value={name}
-            onChange={(e) => setName(e.target.value)}
+            onChange={
+              discovery ? undefined : (e) => setName(e.target.value)
+            }
+            readOnly={Boolean(discovery)}
             placeholder="Nur · 10 pages"
             disabled={isPending}
             aria-invalid={!!fieldErrors.name?.length}
@@ -185,39 +192,39 @@ function PaceGroupForm({
         </Field>
 
         {/* Minimum Pages Per Day */}
-        <Field data-invalid={!!fieldErrors.min_pages?.length}>
+        <Field data-invalid={!!fieldErrors.minPages?.length}>
           <FieldLabel htmlFor="pg-min-pages">Minimum pages per day</FieldLabel>
           <Input
             id="pg-min-pages"
-            name="min_pages"
+            name="minPages"
             type="number"
             min="1"
             max={maxPages}
             value={minPages}
             onChange={(e) => setMinPages(e.target.value)}
             disabled={isPending}
-            aria-invalid={!!fieldErrors.min_pages?.length}
+            aria-invalid={!!fieldErrors.minPages?.length}
           />
-          {fieldErrors.min_pages?.[0] && (
-            <FieldError>{fieldErrors.min_pages[0]}</FieldError>
+          {fieldErrors.minPages?.[0] && (
+            <FieldError>{fieldErrors.minPages[0]}</FieldError>
           )}
         </Field>
 
         {/* Maximum Pages Per Day */}
-        <Field data-invalid={!!fieldErrors.max_pages?.length}>
+        <Field data-invalid={!!fieldErrors.maxPages?.length}>
           <FieldLabel htmlFor="pg-max-pages">Maximum pages per day</FieldLabel>
           <Input
             id="pg-max-pages"
-            name="max_pages"
+            name="maxPages"
             type="number"
             min="1"
             value={maxPages}
             onChange={(e) => setMaxPages(e.target.value)}
             disabled={isPending}
-            aria-invalid={!!fieldErrors.max_pages?.length}
+            aria-invalid={!!fieldErrors.maxPages?.length}
           />
-          {fieldErrors.max_pages?.[0] && (
-            <FieldError>{fieldErrors.max_pages[0]}</FieldError>
+          {fieldErrors.maxPages?.[0] && (
+            <FieldError>{fieldErrors.maxPages[0]}</FieldError>
           )}
         </Field>
       </FieldGroup>

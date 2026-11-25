@@ -7,7 +7,6 @@ import {
   CalendarOff,
   Clock,
   Coffee,
-  Send,
   Sparkles,
 } from 'lucide-react';
 
@@ -105,35 +104,19 @@ export default async function MeHomePage() {
         </div>
       );
 
-    case 'approved_pending_handoff':
+    case 'approved_pending_join':
       return (
         <div className="space-y-6">
-          <PageHeader eyebrow={state.batchName} title="One step left" />
+          <PageHeader eyebrow={state.batchName} title="You’re approved" />
           <Card className="card-soft border-l-4 border-l-gold bg-gold/10">
             <CardContent className="space-y-4 p-6">
               <p className="text-sm font-medium text-foreground">
                 You&apos;re approved for {state.batchName}!
               </p>
               <p className="text-sm text-muted-foreground">
-                Open the Telegram bot to link your account and activate your
-                membership.
+                Open the EMFSC Mini App in Telegram to request access to your
+                batch group.
               </p>
-              {state.telegramStartLink ? (
-                <Button asChild className="w-full">
-                  <a
-                    href={state.telegramStartLink}
-                    target="_blank"
-                    rel="noreferrer"
-                  >
-                    <Send className="size-4" />
-                    Finish joining — open Telegram
-                  </a>
-                </Button>
-              ) : (
-                <p className="text-xs text-muted-foreground">
-                  Contact your batch admin for a new handoff link.
-                </p>
-              )}
             </CardContent>
           </Card>
         </div>

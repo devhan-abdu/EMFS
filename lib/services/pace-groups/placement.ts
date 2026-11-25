@@ -278,8 +278,8 @@ export async function getBatchRoster(
       paceGroupMembershipId: paceGroupMemberships.id,
       paceGroupId: paceGroups.id,
       paceGroupName: paceGroups.name,
-      paceGroupMinPages: paceGroups.min_pages,
-      paceGroupMaxPages: paceGroups.max_pages,
+      paceGroupMinPages: paceGroups.minPages,
+      paceGroupMaxPages: paceGroups.maxPages,
       placedAt: paceGroupMemberships.startDate,
     })
     .from(batchMemberships)
@@ -453,7 +453,7 @@ export async function getPaceGroupMemberCounts(
  */
 export async function assignMemberToPaceGroup(
   input: AssignMemberPaceGroupInput,
-  actorProfileId: string,
+  actorProfileId: string | null,
   executor: DbOrTx = db,
 ): Promise<AssignmentResult> {
   const { batchId, profileId, paceGroupId, notes } = input;
@@ -1132,8 +1132,8 @@ export async function getPendingMoveRequests(
       currentPaceGroupName: fromPaceGroups.name,
       requestedPaceGroupId: toPaceGroups.id,
       requestedPaceGroupName: toPaceGroups.name,
-      requestedPaceGroupMinPages: toPaceGroups.min_pages,
-      requestedPaceGroupMaxPages: toPaceGroups.max_pages,
+      requestedPaceGroupMinPages: toPaceGroups.minPages,
+      requestedPaceGroupMaxPages: toPaceGroups.maxPages,
       status: paceGroupMoveRequests.status,
       reason: paceGroupMoveRequests.reason,
       createdAt: paceGroupMoveRequests.createdAt,

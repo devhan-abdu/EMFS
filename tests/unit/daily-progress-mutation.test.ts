@@ -155,8 +155,8 @@ describe('Daily Progress Mutation Service - Idempotency, Concurrency & Security'
       id: validPaceGroupId,
       batchId: validBatchId,
       name: 'Group A',
-      min_pages: 10,
-      max_pages: 10,
+      minPages: 10,
+      maxPages: 10,
       activeBookId: validBookId,
     });
     mockFindFirstScheduledTask.mockResolvedValue({

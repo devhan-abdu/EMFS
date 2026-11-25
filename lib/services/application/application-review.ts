@@ -1,11 +1,9 @@
-import { randomBytes } from 'crypto';
 import { and, eq } from 'drizzle-orm';
 
 import { db } from '@/db';
 import {
   applications,
   batchMemberships,
-  handoffRecords,
   membershipAuditLogs,
 } from '@/db/schema';
 
@@ -30,15 +28,7 @@ export type ReviewApplicationResult = {
   applicationId: string;
   membershipId: string;
   status: ApplicationReviewDecision;
-  handoffCode?: string;
 };
-
-/**
- * Generates a URL-safe handoff code for the Telegram bot `start` payload.
- */
-function generateHandoffCode(): string {
-  return randomBytes(18).toString('base64url');
-}
 
 //  * Approve or reject a pending ("applied") batch-membership application.
 
@@ -103,31 +93,10 @@ export async function reviewApplication(
           : 'Application rejected by admin review.',
     });
 
-    let handoffCode: string | undefined;
-
-    if (decision === 'approved') {
-      // Guard against re-running review on an application that already has
-      // a handoff record (e.g. accidental double submit).
-      const existingHandoff = await tx.query.handoffRecords.findFirst({
-        where: eq(handoffRecords.applicationId, application.id),
-      });
-
-      if (existingHandoff) {
-        handoffCode = existingHandoff.code;
-      } else {
-        handoffCode = generateHandoffCode();
-        await tx.insert(handoffRecords).values({
-          applicationId: application.id,
-          code: handoffCode,
-        });
-      }
-    }
-
     return {
       applicationId: application.id,
       membershipId: updatedMembership.id,
       status: decision,
-      handoffCode,
     };
   });
 }

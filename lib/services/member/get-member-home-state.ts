@@ -1,7 +1,6 @@
 import { and, asc, eq, gt, gte, isNull, lte, or } from 'drizzle-orm';
 import { db } from '@/db';
 import {
-  applications,
   batchBreaks,
   batchMemberships,
   batchDailyTasks,
@@ -10,13 +9,11 @@ import {
   curriculumStepEditions,
   curriculumSteps,
   dailyProgress,
-  handoffRecords,
   paceGroupMemberships,
   paceGroups,
   waitlist,
 } from '@/db/schema';
 import { formatDateKey } from '@/lib/services/daily-progress';
-import { buildTelegramStartLink } from '@/lib/telegram/add-to-group';
 
 export type MemberScheduleState =
   | {
@@ -56,9 +53,9 @@ export type MemberHomeState =
   | { kind: 'applied'; batchName: string }
   | { kind: 'rejected'; batchName: string }
   | {
-      kind: 'approved_pending_handoff';
+      kind: 'approved_pending_join';
+      batchId: string;
       batchName: string;
-      telegramStartLink: string | null;
     }
   | {
       kind: 'active_awaiting_placement';
@@ -118,27 +115,10 @@ export async function getMemberHomeState(
   }
 
   if (membership.status === 'approved') {
-    const application = await db.query.applications.findFirst({
-      where: and(
-        eq(applications.profileId, profileId),
-        eq(applications.batchId, membership.batchId),
-      ),
-      orderBy: (fields, { desc }) => desc(fields.createdAt),
-    });
-
-    const handoff = application
-      ? await db.query.handoffRecords.findFirst({
-          where: eq(handoffRecords.applicationId, application.id),
-        })
-      : null;
-
     return {
-      kind: 'approved_pending_handoff',
+      kind: 'approved_pending_join',
+      batchId: membership.batchId,
       batchName,
-      telegramStartLink:
-        handoff && !handoff.usedAt
-          ? buildTelegramStartLink(handoff.code)
-          : null,
     };
   }
 
@@ -265,7 +245,7 @@ export async function getMemberHomeState(
             curriculumStep &&
             book &&
             curriculumStep.catalogSlotId === book.catalogSlotId &&
-            curriculumStep.paceSize === paceGroup.max_pages
+            curriculumStep.paceSize === paceGroup.maxPages
           ) {
             const stepEdition = await db.query.curriculumStepEditions.findFirst(
               {
@@ -315,8 +295,8 @@ export async function getMemberHomeState(
     batchName,
     paceGroupId: paceGroup.id,
     paceGroupName: paceGroup.name,
-    paceGroupMinPages: paceGroup.min_pages,
-    paceGroupMaxPages: paceGroup.max_pages,
+    paceGroupMinPages: paceGroup.minPages,
+    paceGroupMaxPages: paceGroup.maxPages,
     schedule,
   };
 }

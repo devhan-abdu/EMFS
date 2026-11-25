@@ -48,7 +48,7 @@ export async function resolveTodayTask(paceGroupId: string) {
   const lastStepEdition =
     lastStep &&
     lastStep.catalogSlotId === group.activeCatalogSlotId &&
-    lastStep.paceSize === group.max_pages
+    lastStep.paceSize === group.maxPages
       ? await db.query.curriculumStepEditions.findFirst({
           where: and(
             eq(curriculumStepEditions.curriculumStepId, lastStep.id),
@@ -61,14 +61,14 @@ export async function resolveTodayTask(paceGroupId: string) {
   const nextStepNumber =
     lastStep &&
     lastStep.catalogSlotId === group.activeCatalogSlotId &&
-    lastStep.paceSize === group.max_pages
+    lastStep.paceSize === group.maxPages
       ? lastStep.stepNumber + 1
       : 1;
 
   const bankStep = await db.query.curriculumSteps.findFirst({
     where: and(
       eq(curriculumSteps.catalogSlotId, group.activeCatalogSlotId),
-      eq(curriculumSteps.paceSize, group.max_pages),
+      eq(curriculumSteps.paceSize, group.maxPages),
       eq(curriculumSteps.stepNumber, nextStepNumber),
     ),
     orderBy: [desc(curriculumSteps.version)],
@@ -77,8 +77,8 @@ export async function resolveTodayTask(paceGroupId: string) {
   const cursor =
     lastStep &&
     lastStep.catalogSlotId === group.activeCatalogSlotId &&
-    lastStep.paceSize === group.max_pages
-      ? (lastStepEdition?.endPage ?? (nextStepNumber - 1) * group.max_pages)
+    lastStep.paceSize === group.maxPages
+      ? (lastStepEdition?.endPage ?? (nextStepNumber - 1) * group.maxPages)
       : 0;
 
   if (bankStep) {
@@ -94,8 +94,8 @@ export async function resolveTodayTask(paceGroupId: string) {
       const isFinalPartialRange =
         book.pageCount !== null && stepEdition.endPage === book.pageCount;
       const isWithinPaceBounds =
-        stepPages <= group.max_pages &&
-        (stepPages >= group.min_pages || isFinalPartialRange);
+        stepPages <= group.maxPages &&
+        (stepPages >= group.minPages || isFinalPartialRange);
 
       if (stepEdition.startPage === cursor + 1 && isWithinPaceBounds) {
         return {
@@ -119,8 +119,8 @@ export async function resolveTodayTask(paceGroupId: string) {
 
   const range = proposeRange({
     cursor,
-    minPages: group.min_pages,
-    maxPages: group.max_pages,
+    minPages: group.minPages,
+    maxPages: group.maxPages,
     pageCount: book.pageCount,
   });
 

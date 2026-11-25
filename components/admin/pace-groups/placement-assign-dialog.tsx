@@ -52,9 +52,9 @@ function formatGroupLabel(group: PaceGroupPreview, memberCount?: number) {
       ? ` — ${memberCount} member${memberCount === 1 ? '' : 's'}`
       : '';
   const pace =
-    group.min_pages === group.max_pages
-      ? `${group.max_pages} pages/day`
-      : `${group.min_pages}–${group.max_pages} pages/day`;
+    group.minPages === group.maxPages
+      ? `${group.maxPages} pages/day`
+      : `${group.minPages}–${group.maxPages} pages/day`;
   return `${group.name} (${pace})${countSuffix}`;
 }
 
@@ -367,10 +367,9 @@ function PlacementForm({
             </span>
             <span className="font-semibold text-primary">
               {selectedTargetGroup
-                ? selectedTargetGroup.min_pages ===
-                  selectedTargetGroup.max_pages
-                  ? `${selectedTargetGroup.max_pages} pages/day`
-                  : `${selectedTargetGroup.min_pages}–${selectedTargetGroup.max_pages} pages/day`
+                ? selectedTargetGroup.minPages === selectedTargetGroup.maxPages
+                  ? `${selectedTargetGroup.maxPages} pages/day`
+                  : `${selectedTargetGroup.minPages}–${selectedTargetGroup.maxPages} pages/day`
                 : ''}
             </span>
           </div>

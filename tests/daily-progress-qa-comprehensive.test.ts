@@ -76,6 +76,7 @@ vi.mock('server-only', () => ({}));
 
 vi.mock('@/lib/auth/authorize', () => ({
   requireSession: mockRequireSession,
+  requireTelegramSession: mockRequireSession,
   AuthzError: class AuthzError extends Error {
     code: string;
     constructor(code: string, message: string) {
@@ -132,6 +133,7 @@ describe('Daily Progress - Comprehensive QA & Security Audit Suite', () => {
   const sessionUser = {
     authUserId: 'auth-user-1',
     email: 'member@example.com',
+    via: 'telegram',
     profile: {
       id: memberProfileId,
       authUserId: 'auth-user-1',
@@ -179,8 +181,8 @@ describe('Daily Progress - Comprehensive QA & Security Audit Suite', () => {
       id: validPaceGroupId,
       batchId: validBatchId,
       name: 'Group A',
-      min_pages: 10,
-      max_pages: 10,
+      minPages: 10,
+      maxPages: 10,
       activeBookId: validBookId,
     });
     mockFindFirstScheduledTask.mockResolvedValue({

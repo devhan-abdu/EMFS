@@ -1,14 +1,10 @@
 import { MemberNav } from '@/components/member/member-shell';
 import { redirect } from 'next/navigation';
-import { headers } from 'next/headers';
-import { requireSession } from '@/lib/auth/authorize';
+import { getCurrentUser } from '@/lib/auth/session';
 async function MemberLayout({ children }: { children: React.ReactNode }) {
-  try {
-    await requireSession();
-  } catch {
-    const path = (await headers()).get('x-pathname') ?? '/me';
-    redirect(`/signin?next=${encodeURIComponent(path)}`);
-  }
+  const user = await getCurrentUser();
+  if (!user || user.via !== 'telegram') redirect('/telegram');
+
   return (
     <div className="min-h-screen bg-background">
       <MemberNav />

@@ -1,6 +1,6 @@
 "use server";
 
-import { requireSession, AuthzError } from "@/lib/auth/authorize";
+import { requireTelegramSession, AuthzError } from "@/lib/auth/authorize";
 import { toggleDailyProgressInputSchema } from "@/lib/validations/daily-progress";
 import {
   recordDailyProgressForProfile,
@@ -25,7 +25,7 @@ export type DailyProgressActionState = {
  *
  * Security Invariants:
  * 1. "use server" boundary protects internal execution.
- * 2. Actor profile ID is derived strictly from requireSession() — never from client input.
+ * 2. Actor profile ID is derived strictly from the verified Telegram session — never from client input.
  * 3. Client input is strictly validated via Zod schema (only taskId/dailyTaskId, status, localDate allowed).
  * 4. Extraneous client fields (e.g. memberId, profileId, batchId, paceGroupId) are stripped and ignored.
  * 5. Domain and authorization errors are caught and sanitized to prevent leaking database internals.
@@ -36,7 +36,7 @@ export async function toggleDailyProgressAction(
   // 1. Authoritative session verification
   let currentUser;
   try {
-    currentUser = await requireSession();
+    currentUser = await requireTelegramSession();
   } catch (e) {
     if (e instanceof AuthzError) {
       return {
@@ -105,7 +105,7 @@ export async function getDailyProgressAction(
 ): Promise<DailyProgressActionState> {
   let currentUser;
   try {
-    currentUser = await requireSession();
+    currentUser = await requireTelegramSession();
   } catch (e) {
     if (e instanceof AuthzError) {
       return {

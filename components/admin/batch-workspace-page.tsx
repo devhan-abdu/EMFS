@@ -50,8 +50,6 @@ export async function generateMetadata({
   };
 }
 
-const STALE_AFTER_DAYS = 3;
-
 type BatchDetailPageProps = {
   params: Promise<{ batchId: string }>;
   searchParams: Promise<{
@@ -87,9 +85,7 @@ export default async function BatchWorkspacePage({
 
   const activeGroups = groups.filter((g) => !g.archived);
   const actionableApplications = applications.filter(
-    (application) =>
-      application.status === 'pending' ||
-      application.status === 'approved_pending_handoff',
+    (application) => application.status === 'pending',
   );
   const visibleApplications = actionableApplications.slice(0, 5);
   const pendingVolunteerRequests = 2;
@@ -220,9 +216,9 @@ export default async function BatchWorkspacePage({
                         {group.name}
                       </p>
                       <p className="text-xs text-muted-foreground">
-                        {group.min_pages === group.max_pages
-                          ? `${group.max_pages} pages/day`
-                          : `${group.min_pages}–${group.max_pages} pages/day`}
+                        {group.minPages === group.maxPages
+                          ? `${group.maxPages} pages/day`
+                          : `${group.minPages}–${group.maxPages} pages/day`}
                         {' · '}
                         {group.admins.length} pace admins
                       </p>
@@ -274,54 +270,32 @@ export default async function BatchWorkspacePage({
           <CardContent className="space-y-2">
             {visibleApplications.length === 0 ? (
               <p className="rounded-lg bg-surface-container p-4 text-sm text-muted-foreground">
-                Nothing needs attention. New applications and handoff follow-ups
-                will appear here.
+                Nothing needs attention. New applications will appear here.
               </p>
             ) : (
-              visibleApplications.map((application) => {
-                const staleHandoff =
-                  application.status === 'approved_pending_handoff' &&
-                  (application.daysSinceApproved ?? 0) > STALE_AFTER_DAYS;
-                return (
-                  <div
-                    key={application.id}
-                    className="space-y-3 rounded-lg bg-surface-container p-4"
-                  >
-                    <div className="flex min-w-0 items-start justify-between gap-2">
-                      <div className="min-w-0">
-                        <p className="truncate text-sm font-medium text-foreground">
-                          {application.name}
-                        </p>
-                        <p className="truncate text-xs text-muted-foreground">
-                          {application.email}
-                        </p>
-                      </div>
-                      <Badge
-                        variant={
-                          staleHandoff
-                            ? 'destructive'
-                            : application.status === 'pending'
-                              ? 'secondary'
-                              : 'outline'
-                        }
-                      >
-                        {application.status === 'pending'
-                          ? 'Review'
-                          : 'Handoff'}
-                        {staleHandoff
-                          ? ` · ${application.daysSinceApproved}d`
-                          : ''}
-                      </Badge>
+              visibleApplications.map((application) => (
+                <div
+                  key={application.id}
+                  className="space-y-3 rounded-lg bg-surface-container p-4"
+                >
+                  <div className="flex min-w-0 items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-medium text-foreground">
+                        {application.name}
+                      </p>
+                      <p className="truncate text-xs text-muted-foreground">
+                        {application.email}
+                      </p>
                     </div>
-                    <ApplicationRowActions
-                      status={application.status}
-                      name={application.name}
-                      applicationId={application.id}
-                      handoffBotLink={application.handoffBotLink}
-                    />
+                    <Badge variant="secondary">Review</Badge>
                   </div>
-                );
-              })
+                  <ApplicationRowActions
+                    status={application.status}
+                    name={application.name}
+                    applicationId={application.id}
+                  />
+                </div>
+              ))
             )}
             {actionableApplications.length > visibleApplications.length ? (
               <p className="text-xs text-muted-foreground">

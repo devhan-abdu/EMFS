@@ -38,8 +38,8 @@ export default async function PaceGroupWorkspacePage({ params }: Props) {
       name: paceGroups.name,
       batchId: batches.id,
       batchName: batches.name,
-      min_pages: paceGroups.min_pages,
-      max_pages: paceGroups.max_pages,
+      minPages: paceGroups.minPages,
+      maxPages: paceGroups.maxPages,
       archived: paceGroups.archived,
     })
     .from(paceGroups)
@@ -93,9 +93,9 @@ export default async function PaceGroupWorkspacePage({ params }: Props) {
         }
         title={group.name}
         description={`${group.batchName} · ${
-          group.min_pages === group.max_pages
-            ? `${group.max_pages} pages/day`
-            : `${group.min_pages}–${group.max_pages} pages/day`
+          group.minPages === group.maxPages
+            ? `${group.maxPages} pages/day`
+            : `${group.minPages}–${group.maxPages} pages/day`
         }`}
       />
 

@@ -6,5 +6,5 @@ export type PaceGroupWithAdmins = PaceGroupRow & {
 };
 export type PaceGroupPreview = Pick<
   PaceGroupWithAdmins,
-  'name' | 'min_pages' | 'max_pages' | 'id' | 'archived'
+  'name' | 'minPages' | 'maxPages' | 'id' | 'archived'
 >;
