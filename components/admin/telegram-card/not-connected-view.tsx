@@ -1,7 +1,10 @@
 import type { ReactNode } from 'react';
 import { CircleAlert, Loader2 } from 'lucide-react';
 
-import { connectTelegramAction } from '@/actions/telegram';
+import {
+  connectTelegramAction,
+  retryPendingTelegramAction,
+} from '@/actions/telegram';
 import { TelegramActionButton } from '@/components/admin/telegram-action-button';
 import type { TelegramNotConnected } from '@/lib/services/telegram/connection';
 
@@ -84,12 +87,24 @@ export function NotConnectedView({
           <div className="rounded-lg border border-border bg-muted/40 px-4 py-3 text-sm">
             <p className="flex items-center gap-2 font-medium">
               <Loader2 className="size-4 animate-spin" />
-              Waiting for your group...
+              {activeCode.pending
+                ? 'Telegram is waiting for the group settings to be ready.'
+                : 'Waiting for your group...'}
             </p>
             <p className="text-muted-foreground">
-              This page updates by itself. The link stays valid for{' '}
-              {activeCode.minutesLeft} min.
+              {activeCode.pending
+                ? 'After enabling Topics and granting the bot Manage Topics, check the connection again below.'
+                : `This page updates by itself. The link stays valid for ${activeCode.minutesLeft} min.`}
             </p>
+            {activeCode.pending ? (
+              <TelegramActionButton
+                action={retryPendingTelegramAction}
+                batchId={batchId}
+                label="Check connection again"
+                pendingLabel="Checking Telegram..."
+                variant="outline"
+              />
+            ) : null}
           </div>
         ) : null}
 
@@ -98,6 +113,7 @@ export function NotConnectedView({
           batchId={batchId}
           label={connectLabel({ botRemoved, waiting, managed })}
           pendingLabel="Opening Telegram..."
+          openInNewTab
         />
       </Section>
     </div>

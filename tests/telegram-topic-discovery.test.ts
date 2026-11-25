@@ -117,6 +117,7 @@ describe('createPaceGroupForDiscoveredTopic', () => {
       selects: [
         [],
         [{ id: BATCH_ID, paceGroupCount: 3 }],
+        [],
         [{ id: 'initial-slot' }],
         [{ id: 'initial-book' }],
         [{ existingCount: 1 }],
@@ -127,8 +128,8 @@ describe('createPaceGroupForDiscoveredTopic', () => {
             id: PACE_GROUP_ID,
             batchId: BATCH_ID,
             name: 'Reading 10',
-            min_pages: 10,
-            max_pages: 10,
+            minPages: 10,
+            maxPages: 10,
             archived: false,
           },
         ],
@@ -140,16 +141,16 @@ describe('createPaceGroupForDiscoveredTopic', () => {
       batchId: BATCH_ID,
       discoveryId: DISCOVERY_ID,
       name: 'Reading 10',
-      min_pages: 10,
-      max_pages: 10,
+      minPages: 10,
+      maxPages: 10,
     });
 
     expect(result.paceGroup).toMatchObject({
       id: PACE_GROUP_ID,
       batchId: BATCH_ID,
       name: 'Reading 10',
-      min_pages: 10,
-      max_pages: 10,
+      minPages: 10,
+      maxPages: 10,
     });
     expect(executor.inserted).toContainEqual({
       telegramChatId: CHAT_ROW_ID,
@@ -187,8 +188,8 @@ describe('createPaceGroupForDiscoveredTopic', () => {
         batchId: BATCH_ID,
         discoveryId: DISCOVERY_ID,
         name: 'Reading 10',
-        min_pages: 10,
-        max_pages: 10,
+        minPages: 10,
+        maxPages: 10,
       }),
     ).rejects.toBeInstanceOf(PaceGroupError);
     expect(executor.inserted).toEqual([]);

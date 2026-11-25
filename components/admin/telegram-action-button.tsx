@@ -1,6 +1,6 @@
 'use client';
 
-import { useActionState } from 'react';
+import { useActionState, useEffect, useRef } from 'react';
 
 import type { TelegramActionState } from '@/actions/telegram';
 import { Button } from '@/components/ui/button';
@@ -14,6 +14,7 @@ export function TelegramActionButton({
   confirmMessage,
   disabled = false,
   extra,
+  openInNewTab = false,
 }: {
   action: (
     prev: TelegramActionState,
@@ -26,11 +27,44 @@ export function TelegramActionButton({
   confirmMessage?: string;
   disabled?: boolean;
   extra?: Record<string, string>;
+  openInNewTab?: boolean;
 }) {
   const [state, formAction, isPending] = useActionState(action, null);
+  const popupRef = useRef<Window | null>(null);
+
+  useEffect(() => {
+    if (!openInNewTab || !state) return;
+
+    if (state.redirectUrl) {
+      const popup = popupRef.current;
+      popupRef.current = null;
+
+      if (popup && !popup.closed) {
+        popup.location.assign(state.redirectUrl);
+      } else {
+        window.location.assign(state.redirectUrl);
+      }
+
+      return;
+    }
+
+    if (!state.ok && popupRef.current) {
+      popupRef.current.close();
+      popupRef.current = null;
+    }
+  }, [openInNewTab, state]);
 
   return (
-    <form action={formAction} className="space-y-2">
+    <form
+      action={formAction}
+      className="space-y-2"
+      onSubmit={() => {
+        if (openInNewTab) {
+          popupRef.current = window.open('about:blank', '_blank');
+          if (popupRef.current) popupRef.current.opener = null;
+        }
+      }}
+    >
       <input type="hidden" name="batchId" value={batchId} />
       {extra &&
         Object.entries(extra).map(([k, v]) => (
