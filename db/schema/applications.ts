@@ -6,10 +6,12 @@ import {
   uuid,
   uniqueIndex,
   index,
+  integer,
 } from 'drizzle-orm/pg-core';
 
 import { profiles } from './users';
 import { batches } from './batches';
+import { paceGroups } from './pace-groups';
 
 export const PACE_GROUP_PREFERENCES = ['5', '10', '20', '40'] as const;
 
@@ -42,13 +44,22 @@ export const applications = pgTable(
     grandfatherName: text('grandfather_name'),
 
     email: text('email').notNull(),
-    telegramUsername: text('telegram_username').notNull(),
+
+    telegramUsername: text('telegram_username'),
     phoneNumber: text('phone_number').notNull(),
+
+    preferredPaceGroupId: uuid('preferred_pace_group_id').references(
+      () => paceGroups.id,
+      {
+        onDelete: 'set null',
+      },
+    ),
+
+    requestedPagesPerDay: integer('requested_pages_per_day'),
 
     paceGroup: paceGroupPreferenceEnum('pace_group'),
 
     createdAt: timestamp('created_at').notNull().defaultNow(),
-
     updatedAt: timestamp('updated_at').notNull().defaultNow(),
   },
   (table) => [
@@ -58,8 +69,10 @@ export const applications = pgTable(
     ),
 
     index('applications_batch_id_idx').on(table.batchId),
-
     index('applications_profile_id_idx').on(table.profileId),
+    index('applications_preferred_pace_group_id_idx').on(
+      table.preferredPaceGroupId,
+    ),
   ],
 );
 

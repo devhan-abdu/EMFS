@@ -2,6 +2,8 @@ import type { Metadata } from 'next';
 import { Fraunces, Plus_Jakarta_Sans } from 'next/font/google';
 import { Toaster } from '@/components/ui/sonner';
 import { ThemeProvider } from '@/components/theme/theme-provider';
+import { TgBootstrap } from '@/components/telegram/tg-bootstrap';
+import { buildTelegramMiniAppUrl } from '@/lib/telegram/mini-app-links';
 import './globals.css';
 
 const fraunces = Fraunces({ subsets: ['latin'], variable: '--font-display' });
@@ -42,6 +44,12 @@ export default function RootLayout({
           enableSystem
           storageKey="theme"
         >
+          <TgBootstrap
+            miniAppUrl={buildTelegramMiniAppUrl(
+              process.env.TELEGRAM_MINI_APP_URL,
+            )}
+            publicEntry
+          />
           {children}
           <Toaster richColors position="top-right" />
         </ThemeProvider>

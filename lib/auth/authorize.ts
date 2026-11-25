@@ -110,6 +110,14 @@ export async function requireSession(): Promise<CurrentUser> {
   return user;
 }
 
+export async function requireTelegramSession(): Promise<CurrentUser> {
+  const user = await requireSession();
+  if (user.via !== 'telegram') {
+    throw new AuthzError('FORBIDDEN', 'Please open EMFSC through Telegram.');
+  }
+  return user;
+}
+
 /** Checks each requested grant independently; grants do not imply each other. */
 export async function requireRole(allowed: Role[]): Promise<CurrentUser> {
   const user = await requireSession();
