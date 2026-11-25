@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import {
   requireRole,
   requireSuperAdmin,
+  requireTelegramSession,
   AuthzError,
   authzErrorToFieldError,
   type Role,
@@ -33,6 +34,43 @@ describe('requireRole & requireSuperAdmin', () => {
     await expect(requireSuperAdmin()).rejects.toMatchObject({
       code: 'UNAUTHENTICATED',
       message: 'You must be signed in.',
+    });
+  });
+
+  it('requires Telegram identity for Telegram-only member actions', async () => {
+    const profile = {
+      id: 'prof-123',
+      authUserId: 'auth-123',
+      role: 'member' as const,
+      isSuperAdmin: false,
+      firstName: 'Test',
+      fatherName: 'User',
+      grandfatherName: null,
+      telegramUsername: null,
+      phone: null,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    };
+
+    vi.mocked(sessionModule.getCurrentUser).mockResolvedValue({
+      authUserId: 'auth-123',
+      email: 'user@example.com',
+      via: 'web',
+      profile,
+    });
+    await expect(requireTelegramSession()).rejects.toMatchObject({
+      code: 'FORBIDDEN',
+    });
+
+    vi.mocked(sessionModule.getCurrentUser).mockResolvedValue({
+      authUserId: null,
+      email: null,
+      via: 'telegram',
+      profile,
+    });
+    await expect(requireTelegramSession()).resolves.toMatchObject({
+      via: 'telegram',
+      profile: { id: 'prof-123' },
     });
   });
 

@@ -5,6 +5,7 @@ import {
   pgEnum,
   uuid,
   boolean,
+  bigint,
 } from 'drizzle-orm/pg-core';
 
 import { user } from './auth';
@@ -20,7 +21,6 @@ export const profiles = pgTable('profiles', {
   id: uuid('id').primaryKey().defaultRandom(),
 
   authUserId: text('auth_user_id')
-    .notNull()
     .unique()
     .references(() => user.id, {
       onDelete: 'cascade',
@@ -35,8 +35,12 @@ export const profiles = pgTable('profiles', {
   grandfatherName: text('grandfather_name'),
 
   telegramUsername: text('telegram_username'),
+  telegramUserId: bigint('telegram_user_id', {
+    mode: 'bigint',
+  }).unique(),
+  telegramDmAllowed: boolean('telegram_dm_allowed').notNull().default(false),
   phone: text('phone'),
-
+  telegramLinkedAt: timestamp('telegram_linked_at'),
   createdAt: timestamp('created_at').notNull().defaultNow(),
 
   updatedAt: timestamp('updated_at').notNull().defaultNow(),
