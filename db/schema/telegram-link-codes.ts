@@ -3,9 +3,9 @@ import {
   text,
   timestamp,
   uuid,
+  bigint,
   uniqueIndex,
   index,
-  bigint,
 } from 'drizzle-orm/pg-core';
 import { batches } from './batches';
 import { profiles } from './users';

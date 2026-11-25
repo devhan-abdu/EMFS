@@ -1,12 +1,12 @@
 export function paceTopicName(group: {
   name: string;
-  min_pages: number;
-  max_pages: number;
+  minPages: number;
+  maxPages: number;
 }): string {
   const pace =
-    group.min_pages === group.max_pages
-      ? `${group.max_pages} pages`
-      : `${group.min_pages}–${group.max_pages} pages`;
+    group.minPages === group.maxPages
+      ? `${group.maxPages} pages`
+      : `${group.minPages}–${group.maxPages} pages`;
   return `${group.name.trim().replace(/\s+/g, ' ')} · ${pace}`;
 }
 

@@ -232,6 +232,41 @@ export async function findPendingLinkCode(
   });
 }
 
+/** Re-checks Telegram's current group settings and completes a waiting link. */
+export async function retryPendingLinkCode(
+  executor: DbOrTx,
+  api: Pick<TelegramApiPort, 'getMe' | 'getChat' | 'getChatMember'>,
+  batchId: string,
+  now: Date = new Date(),
+) {
+  batchIdSchema.parse(batchId);
+
+  const pending = await findActiveLinkCode(executor, batchId, now);
+  if (!pending?.pendingChatId) {
+    throw new TelegramConnectionError(
+      'NOT_CONNECTED',
+      'There is no pending Telegram connection to re-check. Open Telegram again to retry.',
+    );
+  }
+
+  const chatId = pending.pendingChatId;
+  const apiChatId = toApiChatId(chatId);
+  const [info, bot] = await Promise.all([api.getChat(apiChatId), api.getMe()]);
+  const member = await api.getChatMember(apiChatId, bot.id);
+
+  return consumeLinkCode(
+    executor,
+    {
+      code: pending.code,
+      chatId,
+      title: info.title ?? null,
+      isForum: info.isForum,
+      canManageTopics: memberCanManageTopics(member),
+    },
+    now,
+  );
+}
+
 /** True when this Telegram chat is already linked to a batch. */
 async function findChatLink(executor: DbOrTx, chatId: bigint) {
   return executor.query.telegramChats.findFirst({
@@ -251,7 +286,12 @@ export type TelegramConnectionView =
       connected: false;
       botRemoved: boolean;
       previousTitle: string | null;
-      activeCode: { code: string; expiresAt: Date; minutesLeft: number } | null;
+      activeCode: {
+        code: string;
+        expiresAt: Date;
+        minutesLeft: number;
+        pending: boolean;
+      } | null;
     }
   | {
       connected: true;
@@ -305,6 +345,7 @@ export async function getConnection(
         ? {
             code: active.code,
             expiresAt: active.expiresAt,
+            pending: active.pendingChatId != null,
             minutesLeft: Math.max(
               1,
               Math.ceil((active.expiresAt.getTime() - now.getTime()) / 60_000),

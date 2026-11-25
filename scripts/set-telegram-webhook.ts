@@ -26,6 +26,7 @@ async function main() {
 
   await api.setWebhook(arg, {
     secret_token: secret,
+    allowed_updates: ['message', 'my_chat_member', 'chat_join_request'],
   });
   const info = await api.getWebhookInfo();
   console.log('Webhook set:', {

@@ -144,26 +144,26 @@ describe('mapDiscoveredTopicActionSchema', () => {
           batchId: '3f2b8f0e-6a52-4a7e-9c55-0d1d9f6a1111',
           discoveryId: '4f2b8f0e-6a52-4a7e-9c55-0d1d9f6a2222',
           name: '  Reading 10 ',
-          min_pages: '10',
-          max_pages: '20',
+          minPages: '10',
+          maxPages: '20',
         }),
       ).toEqual({
         batchId: '3f2b8f0e-6a52-4a7e-9c55-0d1d9f6a1111',
         discoveryId: '4f2b8f0e-6a52-4a7e-9c55-0d1d9f6a2222',
         name: 'Reading 10',
-        min_pages: 10,
-        max_pages: 20,
+        minPages: 10,
+        maxPages: 20,
       });
     });
 
-    it('rejects unsupported pace sizes', () => {
+    it('rejects a minimum greater than the maximum', () => {
       expect(
         createPaceGroupForDiscoveredTopicActionSchema.safeParse({
           batchId: '3f2b8f0e-6a52-4a7e-9c55-0d1d9f6a1111',
           discoveryId: '4f2b8f0e-6a52-4a7e-9c55-0d1d9f6a2222',
           name: 'Reading 12',
-          min_pages: 12,
-          max_pages: 12,
+          minPages: 20,
+          maxPages: 10,
         }).success,
       ).toBe(false);
     });

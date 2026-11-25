@@ -1,6 +1,5 @@
 'use server';
 
-import { redirect } from 'next/navigation';
 import { revalidatePath } from 'next/cache';
 
 import { db } from '@/db';
@@ -11,7 +10,12 @@ import {
 } from '@/lib/auth/authorize';
 import { getTelegramApiPort } from '@/lib/telegram/client';
 import { buildAddToGroupLink } from '@/lib/telegram/add-to-group';
-import { disconnect, syncChatInfo } from '@/lib/services/telegram/connection';
+import {
+  disconnect,
+  retryPendingLinkCode,
+  syncChatInfo,
+} from '@/lib/services/telegram/connection';
+import { syncNewBatchTopics } from '@/lib/services/telegram/topic-sync';
 import { createLinkCode } from '@/lib/services/telegram/link-codes';
 import {
   createPaceGroupForDiscoveredTopic,
@@ -26,11 +30,13 @@ import {
   createPaceGroupForDiscoveredTopicActionSchema,
   mapDiscoveredTopicActionSchema,
 } from '@/lib/validations/telegram';
+import { normalizePaceGroupInput } from '@/lib/validations/pace-group';
 import { getTelegramConfig } from '@/lib/config/telegram';
 
 export type TelegramActionState = {
   ok: boolean;
   message?: string;
+  redirectUrl?: string;
   errors?: {
     formErrors: string[];
     fieldErrors: Record<string, string[]>;
@@ -69,7 +75,6 @@ async function runBatchAction(
     return fail('An unexpected error occurred.');
   }
 }
-
 export async function connectTelegramAction(
   _prev: TelegramActionState,
   formData: FormData,
@@ -112,7 +117,45 @@ export async function connectTelegramAction(
     return fail('Could not create the link.');
   }
 
-  redirect(url);
+  return { ok: true, redirectUrl: url };
+}
+
+export async function retryPendingTelegramAction(
+  _prev: TelegramActionState,
+  formData: FormData,
+): Promise<TelegramActionState> {
+  const parsed = createLinkCodeActionSchema.safeParse({
+    batchId: formData.get('batchId'),
+  });
+  if (!parsed.success) return { ok: false, errors: parsed.error.flatten() };
+
+  const { batchId } = parsed.data;
+
+  try {
+    await requireBatchAccess(batchId);
+    const api = getTelegramApiPort();
+    const result = await retryPendingLinkCode(db, api, batchId);
+    const report =
+      result.topicSyncMode === 'managed'
+        ? await syncNewBatchTopics(db, api, batchId)
+        : [];
+
+    revalidatePath(`/admin/b/${batchId}/telegram`);
+    return {
+      ok: true,
+      message: [`Connected to "${result.batchName}".`, ...report].join('\n'),
+    };
+  } catch (error) {
+    if (
+      error instanceof AuthzError ||
+      error instanceof TelegramConnectionError
+    ) {
+      return fail(error.message);
+    }
+
+    console.error('telegram connection re-check failed:', error);
+    return fail('Could not re-check the Telegram connection. Try again.');
+  }
 }
 
 export async function refreshTelegramAction(
@@ -183,7 +226,9 @@ export async function createPaceGroupForDiscoveredTopicAction(input: unknown) {
     throw error;
   }
 
-  const parsed = createPaceGroupForDiscoveredTopicActionSchema.safeParse(input);
+  const parsed = createPaceGroupForDiscoveredTopicActionSchema.safeParse(
+    normalizePaceGroupInput(input),
+  );
 
   if (!parsed.success) {
     return { ok: false as const, errors: parsed.error.flatten() };

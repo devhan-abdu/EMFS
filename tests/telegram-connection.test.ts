@@ -1,13 +1,16 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   applyBotMembershipChange,
   consumeLinkCode,
   disconnect,
   getConnection,
+  retryPendingLinkCode,
   syncChatInfo,
 } from '../lib/services/telegram/connection';
 import type { TelegramApiPort } from '../lib/services/telegram/api-port';
 import { makeFakeExecutor } from './helpers/fake-executor';
+
+vi.mock('@/db', () => ({ db: {} }));
 
 const BATCH_ID = '3f2b8f0e-6a52-4a7e-9c55-0d1d9f6a1111';
 const CHAT_ROW_ID = '7c1d2e3f-0000-4000-8000-000000000001';
@@ -120,7 +123,9 @@ describe('getConnection', () => {
     const executor = makeFakeExecutor({
       first: {
         telegramChats: [undefined],
-        telegramLinkCodes: [{ code: 'ABCD2345', expiresAt }],
+        telegramLinkCodes: [
+          { code: 'ABCD2345', expiresAt, pendingChatId: null },
+        ],
       },
     });
 
@@ -132,8 +137,76 @@ describe('getConnection', () => {
 
     expect(view).toEqual({
       connected: false,
-      activeCode: { code: 'ABCD2345', expiresAt, minutesLeft: 15 },
+      botRemoved: false,
+      previousTitle: null,
+      activeCode: {
+        code: 'ABCD2345',
+        expiresAt,
+        minutesLeft: 15,
+        pending: false,
+      },
     });
+  });
+
+  it('re-checks a pending group and completes its connection when ready', async () => {
+    const pendingCode = {
+      ...linkCode,
+      code: 'ABCD2345',
+      pendingChatId: CHAT_ID,
+    };
+    const executor = makeFakeExecutor({
+      updates: [[usedCode]],
+      selects: [[batchRecord]],
+      first: {
+        telegramLinkCodes: [pendingCode, pendingCode],
+        telegramChats: [undefined, undefined],
+      },
+      inserts: [[{ id: CHAT_ROW_ID, batchId: BATCH_ID, chatId: CHAT_ID }]],
+    });
+    const api: Pick<TelegramApiPort, 'getMe' | 'getChat' | 'getChatMember'> = {
+      getMe: async () => ({ id: 99 }),
+      getChat: async () => ({ title: 'Batch 5', isForum: true }),
+      getChatMember: async () => ({
+        status: 'administrator',
+        canManageTopics: true,
+      }),
+    };
+
+    const result = await retryPendingLinkCode(executor, api, BATCH_ID);
+
+    expect(result.batchName).toBe('Batch 5');
+    expect(executor.inserted[0]).toMatchObject({
+      chatId: CHAT_ID,
+      batchId: BATCH_ID,
+      isForum: true,
+      canManageTopics: true,
+    });
+  });
+
+  it('uses the latest Telegram Topics state when retrying a pending group', async () => {
+    const pendingCode = {
+      ...linkCode,
+      code: 'ABCD2345',
+      pendingChatId: CHAT_ID,
+    };
+    const executor = makeFakeExecutor({
+      selects: [[batchRecord]],
+      first: {
+        telegramLinkCodes: [pendingCode, pendingCode],
+      },
+    });
+    const api: Pick<TelegramApiPort, 'getMe' | 'getChat' | 'getChatMember'> = {
+      getMe: async () => ({ id: 99 }),
+      getChat: async () => ({ title: 'Batch 5', isForum: false }),
+      getChatMember: async () => ({
+        status: 'administrator',
+        canManageTopics: true,
+      }),
+    };
+
+    await expect(
+      retryPendingLinkCode(executor, api, BATCH_ID),
+    ).rejects.toMatchObject({ code: 'NOT_A_FORUM' });
   });
 
   it('maps pace groups to their topic threads and never exposes the chat id', async () => {

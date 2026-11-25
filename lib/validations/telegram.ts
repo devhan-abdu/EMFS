@@ -47,9 +47,9 @@ export const createPaceGroupForDiscoveredTopicActionSchema =
   createPaceGroupBaseSchema
     .omit({ overridePlannedCount: true })
     .extend({ discoveryId: z.string().uuid('Invalid topic registration.') })
-    .refine((value) => value.min_pages <= value.max_pages, {
+    .refine((value) => value.minPages <= value.maxPages, {
       message: 'Minimum pages cannot exceed maximum pages',
-      path: ['min_pages'],
+      path: ['minPages'],
     });
 
 export const createLinkCodeActionSchema = batchActionSchema.extend({

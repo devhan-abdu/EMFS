@@ -1,9 +1,6 @@
 import type { Bot, Context } from 'grammy';
-import { and, eq, isNull } from 'drizzle-orm';
 
 import { db } from '@/db';
-import { handoffRecords } from '@/db/schema';
-import { activateMembership } from '@/lib/services/membership';
 
 import {
   consumeLinkCode,
@@ -37,6 +34,20 @@ export async function attemptLink(
       ctx.getChat(),
       ctx.api.getChatMember(chat.id, ctx.me.id),
     ]);
+
+    // const canInviteUsers =
+    //   me.status === 'creator' ||
+    //   (me.status === 'administrator' &&
+    //     'can_invite_users' in me &&
+    //     me.can_invite_users === true);
+
+    // if (!canInviteUsers) {
+    //   return {
+    //     ok: false,
+    //     retry: true,
+    //     text: 'Make me a group admin with Invite Users permission, then try connecting again.',
+    //   };
+    // }
 
     const { batchId, batchName, topicSyncMode } = await consumeLinkCode(db, {
       code,
@@ -79,7 +90,10 @@ export async function attemptLink(
         return {
           ok: false,
           retry: true,
-          text: 'Almost there. First enable Topics in this group, then make me an admin with the Manage Topics permission. I will finish connecting automatically.',
+          text:
+            error.code === 'NOT_A_FORUM'
+              ? 'Telegram reports Topics are disabled in this group. Turn Topics on, then check the connection again on the batch page.'
+              : 'The bot needs to be a group administrator with Manage Topics permission. Grant it, then check the connection again on the batch page.',
         };
       }
 
@@ -92,62 +106,6 @@ export async function attemptLink(
     });
 
     throw error;
-  }
-}
-
-async function handlePrivateStart(
-  ctx: Context,
-  payload: string,
-  onMembershipActivated: () => void,
-) {
-  const chat = ctx.chat;
-
-  if (!chat) return;
-
-  if (!payload) {
-    await ctx.reply(
-      'Welcome! Please use the link provided after your application was approved.',
-    );
-    return;
-  }
-
-  const handoff = await db.query.handoffRecords.findFirst({
-    where: and(eq(handoffRecords.code, payload), isNull(handoffRecords.usedAt)),
-  });
-
-  if (!handoff) {
-    await ctx.reply(
-      'This code is invalid or has already been used. Please contact your batch admin.',
-    );
-    return;
-  }
-
-  try {
-    await db.transaction(async (tx) => {
-      await tx
-        .update(handoffRecords)
-        .set({
-          telegramChatId: BigInt(chat.id),
-          usedAt: new Date(),
-        })
-        .where(
-          and(eq(handoffRecords.id, handoff.id), isNull(handoffRecords.usedAt)),
-        );
-
-      await activateMembership(handoff.applicationId, null, tx);
-    });
-
-    onMembershipActivated();
-
-    await ctx.reply(
-      "You're linked and fully activated! Welcome to the batch 🎉",
-    );
-  } catch (error) {
-    console.error('Bot activation failed:', error);
-
-    await ctx.reply(
-      'Something went wrong activating your membership. Please contact your batch admin.',
-    );
   }
 }
 
@@ -231,25 +189,14 @@ async function handleGroupStart(ctx: Context, payload: string) {
   await replySafely(ctx, outcome.text);
 }
 
-export function registerStartHandler(
-  bot: Bot,
-  onMembershipActivated: () => void,
-) {
+export function registerStartHandler(bot: Bot) {
   bot.command('start', async (ctx) => {
     const chat = ctx.chat;
 
-    if (!chat) return;
+    if (!chat || (chat.type !== 'group' && chat.type !== 'supergroup')) return;
 
     const payload = ctx.match.trim();
 
-    if (chat.type === 'private') {
-      await handlePrivateStart(ctx, payload, onMembershipActivated);
-      return;
-    }
-
-    if (chat.type === 'group' || chat.type === 'supergroup') {
-      await handleGroupStart(ctx, payload);
-      return;
-    }
+    await handleGroupStart(ctx, payload);
   });
 }
