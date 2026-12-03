@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import type { Metadata } from 'next';
-import { Languages, Plus } from 'lucide-react';
+import { Plus } from 'lucide-react';
 import { CatalogSortableList } from '@/components/admin/catalog/catalog-sortable-list';
 import CatalogPagination from '@/components/catalog/catalog-pagination';
 import { PageHeader, StatCard } from '@/components/shared/page-layout';
@@ -12,11 +12,10 @@ import { requireSuperAdmin } from '@/lib/auth/authorize';
 
 export const metadata: Metadata = {
   title: 'Book catalog — EMFSC Book Shelf Admin',
-  description:
-    'Curate the shared EMFSC reading order: program books, language editions, pairings and reading tasks.',
+  description: 'Curate the shared EMFSC reading order and its reading tasks.',
   openGraph: {
     title: 'Book catalog — EMFSC Book Shelf Admin',
-    description: 'Curate the shared reading order and language editions.',
+    description: 'Curate the shared reading order and reading tasks.',
   },
 };
 
@@ -45,12 +44,7 @@ export default async function CatalogPage({ searchParams }: CatalogPageProps) {
 
   const { slots, pagination } = result.data;
   const pageTasks = slots.reduce(
-    (count, slot) =>
-      count +
-      slot.editions.reduce(
-        (slotCount, edition) => slotCount + (edition.tasksCount ?? 0),
-        0,
-      ),
+    (count, slot) => count + slot.book.tasksCount,
     0,
   );
 
@@ -61,33 +55,25 @@ export default async function CatalogPage({ searchParams }: CatalogPageProps) {
         title="Book catalog"
         description="The shared reading order every batch follows. Slot order decides what each pace group reads next."
         actions={
-          <>
-            <Button variant="outline" asChild>
-              <Link href="/admin/platform/catalog/new?mode=edition">
-                <Languages className="size-4" />
-                Add edition
-              </Link>
-            </Button>
-            <Button asChild>
-              <Link href="/admin/platform/catalog/new?mode=book">
-                <Plus className="size-4" />
-                Add program book
-              </Link>
-            </Button>
-          </>
+          <Button asChild>
+            <Link href="/admin/platform/catalog/new">
+              <Plus className="size-4" />
+              Add book
+            </Link>
+          </Button>
         }
       />
 
       <div className="grid gap-6 sm:grid-cols-3">
         <StatCard
-          label="Catalog slots"
+          label="Books"
           value={pagination.totalSlots}
           hint="In the reading sequence"
         />
         <StatCard
-          label="Language editions"
+          label="Catalog slots"
           value={pagination.totalBooks}
-          hint="Across all books"
+          hint="In the reading sequence"
           tone="teal"
         />
         <StatCard
@@ -109,9 +95,9 @@ export default async function CatalogPage({ searchParams }: CatalogPageProps) {
               </p>
               {pagination.totalSlots === 0 ? (
                 <Button asChild>
-                  <Link href="/admin/platform/catalog/new?mode=book">
+                  <Link href="/admin/platform/catalog/new">
                     <Plus className="size-4" />
-                    Add program book
+                    Add book
                   </Link>
                 </Button>
               ) : null}
