@@ -29,10 +29,7 @@ import {
 } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
 import { useCoverImageField } from '@/hooks/use-cover-image-field';
-import {
-  PROGRAM_BOOK_CATEGORY_PRESETS,
-  PROGRAM_BOOK_LANGUAGES,
-} from '@/lib/services/admin/catalog-constants';
+import { PROGRAM_BOOK_CATEGORY_PRESETS } from '@/lib/services/admin/catalog-constants';
 
 const initialState: CreateBookActionResult = { ok: false, errors: [] };
 
@@ -50,7 +47,6 @@ async function submitBookAction(
 export type AddBookFormValues = {
   title: string;
   author?: string | null;
-  language: string;
   pageCount?: number | null;
   summary?: string | null;
   coverUrl?: string | null;
@@ -79,7 +75,6 @@ export function AddBookForm({
 
   const [title, setTitle] = useState(initialValues?.title ?? '');
   const [author, setAuthor] = useState(initialValues?.author ?? '');
-  const [language, setLanguage] = useState(initialValues?.language ?? 'en');
   const [pageCount, setPageCount] = useState(
     initialValues?.pageCount ? String(initialValues.pageCount) : '',
   );
@@ -119,7 +114,6 @@ export function AddBookForm({
   function applyGoogleBook(book: GoogleBookSearchResult) {
     setTitle(book.title);
     setAuthor(book.authors.join(', '));
-    setLanguage('en');
     if (book.pageCount) setPageCount(String(book.pageCount));
     if (book.description) setSummary(book.description.slice(0, 600));
     cover.applyExternalCoverUrl(book.thumbnailUrl);
@@ -131,7 +125,6 @@ export function AddBookForm({
     <form action={formAction} className="space-y-6">
       <input type="hidden" name="coverUrl" value={cover.coverUrl} />
       {bookId ? <input type="hidden" name="bookId" value={bookId} /> : null}
-      <input type="hidden" name="language" value={language} />
       <input type="hidden" name="category" value={categoryValue} />
 
       <FormErrorBanner title="Failed to create book" message={errors.form} />
@@ -212,33 +205,6 @@ export function AddBookForm({
                 )}
                 {errors.category && (
                   <p className="text-xs text-destructive">{errors.category}</p>
-                )}
-              </div>
-
-              <div className="space-y-2">
-                <Label htmlFor="language">
-                  Language{' '}
-                  <span className="text-xs font-normal text-muted-foreground">
-                    (optional)
-                  </span>
-                </Label>
-                <Select
-                  value={language}
-                  onValueChange={(value) => setLanguage(value ?? 'en')}
-                >
-                  <SelectTrigger id="language" className="w-full">
-                    <SelectValue placeholder="Defaults to English" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {PROGRAM_BOOK_LANGUAGES.map((option) => (
-                      <SelectItem key={option.value} value={option.value}>
-                        {option.label}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-                {errors.language && (
-                  <p className="text-xs text-destructive">{errors.language}</p>
                 )}
               </div>
 
