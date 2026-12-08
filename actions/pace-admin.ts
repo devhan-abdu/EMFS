@@ -1,7 +1,11 @@
 'use server';
 
 import { revalidatePath } from 'next/cache';
-import { AuthzError, requireBatchAccess } from '@/lib/auth/authorize';
+import {
+  AuthzError,
+  requireBatchAccess,
+  requireRole,
+} from '@/lib/auth/authorize';
 import { getPaceGroupById } from '@/lib/services/pace-groups/pace-group';
 import {
   assignPaceAdmin,
@@ -17,6 +21,7 @@ import {
 } from '@/lib/services/admin/pace-admin-validation';
 
 export async function assignPaceAdminAction(rawInput: unknown) {
+  await requireRole(['batch_admin', 'super_admin']);
   const parsed = assignPaceAdminSchema.safeParse(rawInput);
   if (!parsed.success) {
     return { ok: false as const, errors: parsed.error.flatten() };
@@ -79,6 +84,7 @@ export async function assignPaceAdminAction(rawInput: unknown) {
 }
 
 export async function removePaceAdminAssignmentAction(rawInput: unknown) {
+  await requireRole(['batch_admin', 'super_admin']);
   const parsed = removePaceAdminAssignmentSchema.safeParse(rawInput);
   if (!parsed.success) {
     return { ok: false as const, errors: parsed.error.flatten() };
@@ -97,9 +103,16 @@ export async function removePaceAdminAssignmentAction(rawInput: unknown) {
     }
 
     const group = await getPaceGroupById(existing.paceGroupId);
-    if (group) {
-      await requireBatchAccess(group.batchId);
+    if (!group) {
+      return {
+        ok: false as const,
+        errors: {
+          formErrors: [],
+          fieldErrors: { assignmentId: ['Pace group not found.'] },
+        },
+      };
     }
+    await requireBatchAccess(group.batchId);
 
     const result = await removePaceAdminAssignment(parsed.data);
 
