@@ -1,9 +1,8 @@
-import { Archive, Pencil, UserPlus } from 'lucide-react';
+import { Archive, Pencil, RotateCcw, UserPlus } from 'lucide-react';
 
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
-import { dutyLabels } from './duty-labels';
 import type { PaceGroupWithAdmins } from './types';
 
 export function PaceGroupCard({
@@ -11,14 +10,18 @@ export function PaceGroupCard({
   onEdit,
   onAssignAdmin,
   onArchive,
+  onReactivate,
   isArchiving,
+  isReactivating,
   readOnly,
 }: {
   group: PaceGroupWithAdmins;
   onEdit?: () => void;
   onAssignAdmin?: () => void;
   onArchive?: () => void;
+  onReactivate?: () => void;
   isArchiving?: boolean;
+  isReactivating?: boolean;
   readOnly?: boolean;
 }) {
   return (
@@ -52,7 +55,7 @@ export function PaceGroupCard({
           </p>
           {group.admins.length === 0 ? (
             <p className="text-sm text-muted-foreground">
-              No pace admin yet — daily tasks can&apos;t be published.
+              No pace admin assigned yet.
             </p>
           ) : (
             <div className="space-y-2">
@@ -64,21 +67,27 @@ export function PaceGroupCard({
                   <span className="font-medium">
                     {admin.profile.fullName || admin.profile.email}
                   </span>
-                  <span className="rounded-full bg-accent px-2 py-0.5 text-xs text-primary">
-                    {dutyLabels[admin.duty]}
-                  </span>
-                  {admin.book && (
-                    <span className="text-xs text-muted-foreground">
-                      · {admin.book.title}
-                    </span>
-                  )}
                 </div>
               ))}
             </div>
           )}
         </div>
 
-        {!readOnly && (
+        {!readOnly && group.archived && (
+          <div className="flex flex-wrap gap-2 border-t border-border pt-4">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={onReactivate}
+              disabled={isReactivating}
+            >
+              <RotateCcw className="size-3.5" />
+              {isReactivating ? 'Reactivating…' : 'Reactivate'}
+            </Button>
+          </div>
+        )}
+
+        {!readOnly && !group.archived && (
           <div className="flex flex-wrap gap-2 border-t border-border pt-4">
             <Button variant="outline" size="sm" onClick={onAssignAdmin}>
               <UserPlus className="size-3.5" />

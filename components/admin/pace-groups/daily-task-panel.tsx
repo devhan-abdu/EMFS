@@ -6,7 +6,6 @@ import { BookOpen, CalendarDays } from 'lucide-react';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Progress } from '@/components/ui/progress';
-import { cn } from '@/lib/utils';
 import type { PaceGroupWithAdmins } from './types';
 
 /**
@@ -36,7 +35,6 @@ export function DailyTaskPanel({ groups }: { groups: PaceGroupWithAdmins[] }) {
         yet.
       </p>
       {activeGroups.map((group) => {
-        const canPublish = group.admins.some((a) => a.duty === 'daily_task');
         return (
           <Card key={group.id} className="card-soft">
             <CardContent className="space-y-4 p-6">
@@ -52,7 +50,6 @@ export function DailyTaskPanel({ groups }: { groups: PaceGroupWithAdmins[] }) {
                 </div>
                 <Button
                   size="sm"
-                  disabled={!canPublish}
                   onClick={() =>
                     toast.success(
                       `Today's pages published for ${group.name} (preview only)`,
@@ -63,18 +60,6 @@ export function DailyTaskPanel({ groups }: { groups: PaceGroupWithAdmins[] }) {
                   Publish today&apos;s pages
                 </Button>
               </div>
-              <span
-                className={cn(
-                  'inline-block rounded-full px-2 py-0.5 text-xs',
-                  canPublish
-                    ? 'bg-accent text-primary'
-                    : 'bg-gold/20 text-gold-foreground',
-                )}
-              >
-                {canPublish
-                  ? 'Daily-task duty assigned'
-                  : 'Nobody holds the daily-task duty yet'}
-              </span>
               <Progress value={0} className="h-1.5" />
             </CardContent>
           </Card>

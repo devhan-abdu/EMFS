@@ -202,45 +202,41 @@ export default async function BatchWorkspacePage({
                 No active pace groups yet.
               </p>
             ) : (
-              activeGroups.map((group) => {
-                const hasDailyTaskLead = group.admins.some(
-                  (admin) => admin.duty === 'daily_task',
-                );
-                return (
-                  <div
-                    key={group.id}
-                    className="flex flex-col gap-2 rounded-lg border border-border p-4 sm:flex-row sm:items-center sm:justify-between"
-                  >
-                    <div className="min-w-0">
-                      <p className="truncate text-sm font-medium text-foreground">
-                        {group.name}
-                      </p>
-                      <p className="text-xs text-muted-foreground">
-                        {group.minPages === group.maxPages
-                          ? `${group.maxPages} pages/day`
-                          : `${group.minPages}–${group.maxPages} pages/day`}
-                        {' · '}
-                        {group.admins.length} pace admins
-                      </p>
-                    </div>
-                    <Badge
-                      variant={hasDailyTaskLead ? 'secondary' : 'destructive'}
-                      className="w-fit"
-                    >
-                      {hasDailyTaskLead
-                        ? 'Daily-task lead assigned'
-                        : 'Needs daily-task lead'}
-                    </Badge>
+              activeGroups.map((group) => (
+                <div
+                  key={group.id}
+                  className="flex flex-col gap-2 rounded-lg border border-border p-4 sm:flex-row sm:items-center sm:justify-between"
+                >
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-medium text-foreground">
+                      {group.name}
+                    </p>
+                    <p className="text-xs text-muted-foreground">
+                      {group.minPages === group.maxPages
+                        ? `${group.maxPages} pages/day`
+                        : `${group.minPages}–${group.maxPages} pages/day`}
+                      {' · '}
+                      {group.admins.length} pace admins
+                    </p>
+                    <p className="text-xs text-muted-foreground">
+                      Current book:{' '}
+                      {group.currentBookTitle
+                        ? `${group.currentBookTitle}`
+                        : 'Not configured'}
+                    </p>
                   </div>
-                );
-              })
+                </div>
+              ))
             )}
-            <Button asChild size="sm" variant="ghost">
-              <Link href={`/admin/b/${batch.id}/tasks`}>
-                Review batch progress
-                <ArrowRight />
-              </Link>
-            </Button>
+            <div className="space-y-2 rounded-lg bg-muted p-4">
+              <p className="text-sm font-medium">Pace-group setup</p>
+              <Button asChild size="sm" variant="ghost">
+                <Link href={`/admin/b/${batch.id}/groups`}>
+                  Manage pace groups
+                  <ArrowRight />
+                </Link>
+              </Button>
+            </div>
           </CardContent>
         </Card>
 

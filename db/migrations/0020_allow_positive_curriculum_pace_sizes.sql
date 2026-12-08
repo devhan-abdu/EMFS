@@ -1,0 +1,2 @@
+ALTER TABLE "curriculum_steps" DROP CONSTRAINT "curriculum_steps_pace_size_check";--> statement-breakpoint
+ALTER TABLE "curriculum_steps" ADD CONSTRAINT "curriculum_steps_pace_size_check" CHECK ("curriculum_steps"."pace_size" > 0);

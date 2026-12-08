@@ -1,0 +1,1 @@
+ALTER TABLE "batch_daily_tasks" ADD COLUMN "local_image_override" text;

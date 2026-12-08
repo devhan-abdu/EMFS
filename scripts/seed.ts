@@ -8,13 +8,12 @@ import { db } from '../db';
 import {
   account,
   batchAdmins,
+  batchDailyTasks,
   batchMemberships,
   batches,
   books,
   catalogSlots,
-  curriculumStepEditions,
   curriculumSteps,
-  PACE_ADMIN_DUTIES,
   paceAdminAssignments,
   paceGroups,
   paceGroupMemberships,
@@ -280,31 +279,23 @@ async function ensurePaceAdmin(
   paceGroupId: string,
   assignedBy: string,
 ) {
-  const existingAssignments = await db
-    .select({ duty: paceAdminAssignments.duty })
+  const [existingAssignment] = await db
+    .select({ id: paceAdminAssignments.id })
     .from(paceAdminAssignments)
     .where(
       and(
         eq(paceAdminAssignments.profileId, profileId),
         eq(paceAdminAssignments.paceGroupId, paceGroupId),
       ),
-    );
-  const existingDuties = new Set(
-    existingAssignments.map((assignment) => assignment.duty),
-  );
-  const missingDuties = PACE_ADMIN_DUTIES.filter(
-    (duty) => !existingDuties.has(duty),
-  );
+    )
+    .limit(1);
 
-  if (missingDuties.length > 0) {
-    await db.insert(paceAdminAssignments).values(
-      missingDuties.map((duty) => ({
-        profileId,
-        paceGroupId,
-        duty,
-        assignedBy,
-      })),
-    );
+  if (!existingAssignment) {
+    await db.insert(paceAdminAssignments).values({
+      profileId,
+      paceGroupId,
+      assignedBy,
+    });
   }
 }
 
@@ -338,33 +329,85 @@ async function ensurePaceGroup(
   const [initialBook] = await db
     .select({ id: books.id })
     .from(books)
-    .where(
-      and(eq(books.catalogSlotId, initialSlot.id), eq(books.language, 'en')),
-    )
+    .where(eq(books.catalogSlotId, initialSlot.id))
     .limit(1);
 
   if (!initialBook) {
     throw new Error(
-      'Seed an English book for catalog slot 1 before creating pace groups.',
+      'Seed a book for catalog slot 1 before creating pace groups.',
     );
   }
 
-  await db.insert(paceGroups).values({
-    id: paceGroupId,
-    batchId,
-    name,
-    minPages,
-    maxPages,
-    activeCatalogSlotId: initialSlot.id,
-  });
+  const [created] = await db
+    .insert(paceGroups)
+    .values({
+      id: paceGroupId,
+      batchId,
+      name,
+      minPages,
+      maxPages,
+      activeCatalogSlotId: initialSlot.id,
+    })
+    .returning();
 
-  return {
-    id: paceGroupId,
+  return created;
+}
+
+async function ensureWorkspaceMember(
+  email: string,
+  batchId: string,
+  paceGroupId: string,
+) {
+  const profile = await getProfileByEmail(email);
+  const existingBatchMemberships = await db
+    .select()
+    .from(batchMemberships)
+    .where(
+      and(
+        eq(batchMemberships.profileId, profile.id),
+        eq(batchMemberships.batchId, batchId),
+      ),
+    );
+  const activeBatchMembership = existingBatchMemberships.find(
+    (membership) => membership.status === 'active',
+  );
+  if (
+    !activeBatchMembership &&
+    existingBatchMemberships.some(
+      (membership) => membership.status !== 'removed',
+    )
+  ) {
+    return;
+  }
+  if (!activeBatchMembership) {
+    await db.insert(batchMemberships).values({
+      profileId: profile.id,
+      batchId,
+      status: 'active',
+      startDate: new Date('2026-11-29T00:00:00.000Z'),
+      endDate: null,
+    });
+  }
+
+  const existingGroupMemberships = await db
+    .select()
+    .from(paceGroupMemberships)
+    .where(
+      and(
+        eq(paceGroupMemberships.profileId, profile.id),
+        eq(paceGroupMemberships.batchId, batchId),
+        eq(paceGroupMemberships.status, 'active'),
+      ),
+    );
+  if (existingGroupMemberships.length > 0) return;
+
+  await db.insert(paceGroupMemberships).values({
+    profileId: profile.id,
     batchId,
-    name,
-    minPages,
-    maxPages,
-  } as typeof paceGroups.$inferSelect;
+    paceGroupId,
+    status: 'active',
+    startDate: new Date('2026-11-29T00:00:00.000Z'),
+  });
 }
 
 async function ensureApplication(
@@ -425,6 +468,16 @@ async function main() {
     autoApprove: false,
     startDate: new Date('2026-06-02'),
     readingDaysPerWeek: 5,
+    createdBy: ownerProfile.id,
+  });
+
+  const paceWorkspaceBatch = await ensureBatch('Batch one', {
+    maxMembers: 200,
+    paceGroupCount: 3,
+    registrationOpen: false,
+    autoApprove: false,
+    startDate: new Date('2026-11-29'),
+    readingDaysPerWeek: 6,
     createdBy: ownerProfile.id,
   });
 
@@ -531,44 +584,26 @@ async function main() {
     {
       title: 'Reclaim Your Heart',
       author: 'Yasmin Mogahed',
-      language: 'en',
       sequenceOrder: 1,
       taskCount: 8,
     },
     {
       title: 'The Sealed Nectar',
       author: 'Safiur Rahman Mubarakpuri',
-      language: 'en',
       sequenceOrder: 2,
       taskCount: 14,
     },
     {
       title: 'Purification of the Heart',
       author: 'Hamza Yusuf',
-      language: 'en',
       sequenceOrder: 3,
       taskCount: 10,
     },
     {
       title: "Don't Be Sad",
       author: 'Aaidh ibn Abdullah al-Qarni',
-      language: 'en',
       sequenceOrder: 4,
       taskCount: 12,
-    },
-    {
-      title: 'Reclaim Your Heart',
-      author: 'Yasmin Mogahed',
-      language: 'am',
-      sequenceOrder: 1,
-      taskCount: 8,
-    },
-    {
-      title: 'Purification of the Heart',
-      author: 'Hamza Yusuf',
-      language: 'om',
-      sequenceOrder: 3,
-      taskCount: 10,
     },
   ];
 
@@ -594,25 +629,21 @@ async function main() {
   }
 
   for (const bookSeed of catalogList) {
-    const bookExists = existingBooks.some(
-      (book) =>
-        book.title === bookSeed.title && book.language === bookSeed.language,
+    const slotId = slotMap.get(bookSeed.sequenceOrder);
+    if (!slotId) continue;
+
+    const slotBook = existingBooks.find(
+      (book) => book.catalogSlotId === slotId,
     );
-
-    if (!bookExists) {
-      const slotId = slotMap.get(bookSeed.sequenceOrder);
-      if (!slotId) continue;
-
+    if (!slotBook) {
       await db.insert(books).values({
         title: bookSeed.title,
-        language: bookSeed.language,
         author: bookSeed.author,
         catalogSlotId: slotId,
       });
     }
   }
 
-  const seededBooks = await db.select().from(books);
   const paceGroupOne = await ensurePaceGroup(batchOne.id, 'Nur', 20, 20);
   await ensurePaceGroup(batchOne.id, 'Sakina', 15, 20);
   await ensurePaceGroup(batchOne.id, 'Rahma', 10, 20);
@@ -621,7 +652,9 @@ async function main() {
   await ensurePaceGroup(batchTwo.id, 'Sakina', 15, 20);
   await ensurePaceGroup(batchTwo.id, 'Rahma', 14, 20);
 
-  for (const bookSeed of catalogList.filter((book) => book.language === 'en')) {
+  for (const bookSeed of catalogList) {
+    if (bookSeed.sequenceOrder === 3) continue;
+
     const slot = await db
       .select({ id: catalogSlots.id })
       .from(catalogSlots)
@@ -638,61 +671,66 @@ async function main() {
     const existingPaceSizes = new Set(slotSteps.map((step) => step.paceSize));
     const totalPages = bookSeed.taskCount * 5;
 
-    const englishBook = await db.query.books.findFirst({
-      where: and(eq(books.catalogSlotId, slotId), eq(books.language, 'en')),
-    });
-
     for (const paceSize of [5, 10, 20, 40]) {
       if (existingPaceSizes.has(paceSize)) continue;
 
       const stepCount = Math.ceil(totalPages / paceSize);
-      const createdSteps = await db
-        .insert(curriculumSteps)
-        .values(
-          Array.from({ length: stepCount }, (_, index) => ({
-            catalogSlotId: slotId,
-            paceSize,
-            stepNumber: index + 1,
-          })),
-        )
-        .returning();
-
-      if (englishBook) {
-        await db.insert(curriculumStepEditions).values(
-          createdSteps.map((step, index) => ({
-            curriculumStepId: step.id,
-            catalogSlotId: slotId,
-            bookId: englishBook.id,
-            startPage: index * paceSize + 1,
-            endPage: Math.min((index + 1) * paceSize, totalPages),
-            caption: `Read and reflect on day ${index + 1} of ${bookSeed.title}.`,
-          })),
-        );
-      }
+      await db.insert(curriculumSteps).values(
+        Array.from({ length: stepCount }, (_, index) => ({
+          catalogSlotId: slotId,
+          paceSize,
+          stepNumber: index + 1,
+          startPage: index * paceSize + 1,
+          endPage: Math.min((index + 1) * paceSize, totalPages),
+          content: `Read and reflect on day ${index + 1} of ${bookSeed.title}.`,
+        })),
+      );
     }
   }
 
-  const pairedEditions = [
-    { title: 'Reclaim Your Heart', translatedLanguage: 'am' },
-    { title: 'Purification of the Heart', translatedLanguage: 'om' },
-  ];
-
-  for (const pairing of pairedEditions) {
-    const englishEdition = seededBooks.find(
-      (book) => book.title === pairing.title && book.language === 'en',
-    );
-    const translatedEdition = seededBooks.find(
-      (book) =>
-        book.title === pairing.title &&
-        book.language === pairing.translatedLanguage,
-    );
-
-    if (englishEdition && translatedEdition) {
-      await db
-        .update(books)
-        .set({ pairedBookId: englishEdition.id })
-        .where(eq(books.id, translatedEdition.id));
+  const paceWorkspaceGroup = await ensurePaceGroup(
+    paceWorkspaceBatch.id,
+    'Hirastul Fedila',
+    20,
+    20,
+  );
+  await ensurePaceAdmin(
+    paceAdminProfile.id,
+    paceWorkspaceGroup.id,
+    ownerProfile.id,
+  );
+  const thirdBookSlotId = slotMap.get(3);
+  if (!thirdBookSlotId) {
+    throw new Error('Catalog slot 3 is required for the pace workspace seed.');
+  }
+  if (paceWorkspaceGroup.activeCatalogSlotId !== thirdBookSlotId) {
+    const existingGroupTasks = await db
+      .select({ id: batchDailyTasks.id })
+      .from(batchDailyTasks)
+      .where(eq(batchDailyTasks.paceGroupId, paceWorkspaceGroup.id));
+    if (existingGroupTasks.length > 0) {
+      throw new Error(
+        'Cannot change Hirastul Fedila to catalog slot 3 after tasks exist.',
+      );
     }
+
+    await db
+      .update(paceGroups)
+      .set({ activeCatalogSlotId: thirdBookSlotId })
+      .where(eq(paceGroups.id, paceWorkspaceGroup.id));
+  }
+
+  for (const memberEmail of [
+    'amina.y@example.com',
+    'lensa.b@example.com',
+    'sagal.a@example.com',
+    'hanan.i@example.com',
+  ]) {
+    await ensureWorkspaceMember(
+      memberEmail,
+      paceWorkspaceBatch.id,
+      paceWorkspaceGroup.id,
+    );
   }
 
   const paceGroupMembershipsList = await db.select().from(paceGroupMemberships);
