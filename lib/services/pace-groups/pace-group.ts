@@ -16,6 +16,7 @@ export type PaceGroupErrorCode =
   | 'PLANNED_COUNT_EXCEEDED'
   | 'CATALOG_NOT_CONFIGURED'
   | 'ALREADY_ARCHIVED'
+  | 'ALREADY_ACTIVE'
   | 'INVALID_PACE_RANGE'
   | 'DUPLICATE_NAME';
 
@@ -122,16 +123,13 @@ export async function createPaceGroupInTransaction(
   const [initialBook] = await tx
     .select({ id: books.id })
     .from(books)
-    .where(
-      and(eq(books.catalogSlotId, initialSlot.id), eq(books.language, 'en')),
-    )
-    .orderBy(asc(books.language))
+    .where(eq(books.catalogSlotId, initialSlot.id))
     .limit(1);
 
   if (!initialBook) {
     throw new PaceGroupError(
       'CATALOG_NOT_CONFIGURED',
-      'Add an English book to catalog slot 1 before creating pace groups.',
+      'Add a book to catalog slot 1 before creating pace groups.',
     );
   }
 
@@ -264,6 +262,72 @@ export async function archivePaceGroup(
     .returning(PACE_GROUP_RETURNING);
 
   return updated;
+}
+
+export async function reactivatePaceGroup(
+  input: ArchivePaceGroupInput,
+): Promise<PaceGroupRow> {
+  const { paceGroupId } = input;
+
+  return db.transaction(async (tx) => {
+    const [existing] = await tx
+      .select({
+        id: paceGroups.id,
+        batchId: paceGroups.batchId,
+        archived: paceGroups.archived,
+      })
+      .from(paceGroups)
+      .where(eq(paceGroups.id, paceGroupId))
+      .limit(1)
+      .for('update');
+
+    if (!existing) {
+      throw new PaceGroupError('PACE_GROUP_NOT_FOUND', 'Pace group not found.');
+    }
+
+    if (!existing.archived) {
+      throw new PaceGroupError(
+        'ALREADY_ACTIVE',
+        'Pace group is already active.',
+      );
+    }
+
+    const [batch] = await tx
+      .select({ paceGroupCount: batches.paceGroupCount })
+      .from(batches)
+      .where(eq(batches.id, existing.batchId))
+      .limit(1)
+      .for('update');
+
+    if (!batch) {
+      throw new PaceGroupError('BATCH_NOT_FOUND', 'Batch not found.');
+    }
+
+    const [{ existingCount }] = await tx
+      .select({ existingCount: count() })
+      .from(paceGroups)
+      .where(
+        and(
+          eq(paceGroups.batchId, existing.batchId),
+          eq(paceGroups.archived, false),
+        ),
+      );
+
+    if (Number(existingCount) >= batch.paceGroupCount) {
+      throw new PaceGroupError(
+        'PLANNED_COUNT_EXCEEDED',
+        `Cannot reactivate this group because the batch plan allows ${batch.paceGroupCount} active pace group(s).`,
+      );
+    }
+
+    const [updated] = await tx
+      .update(paceGroups)
+      .set({ archived: false, archivedAt: null, updatedAt: new Date() })
+      .where(eq(paceGroups.id, paceGroupId))
+      .returning(PACE_GROUP_RETURNING);
+
+    return updated;
+  });
 }
 
 export async function listPaceGroupsForBatch(
