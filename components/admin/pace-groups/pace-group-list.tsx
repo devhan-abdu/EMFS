@@ -9,7 +9,10 @@ import { Button } from '@/components/ui/button';
 import { PaceGroupCard } from './pace-group-card';
 import { PaceGroupFormDialog } from './pace-group-form-dialog';
 import { PaceAdminAssignDialog } from './pace-admin-assign-dialog';
-import { archivePaceGroupAction } from '@/actions/pace-group';
+import {
+  archivePaceGroupAction,
+  reactivatePaceGroupAction,
+} from '@/actions/pace-group';
 import type { PaceGroupWithAdmins } from './types';
 
 export function PaceGroupList({
@@ -27,22 +30,40 @@ export function PaceGroupList({
   const [assignGroup, setAssignGroup] = useState<PaceGroupWithAdmins | null>(
     null,
   );
-  const [archivingId, setArchivingId] = useState<string | null>(null);
+  const [changingGroupId, setChangingGroupId] = useState<string | null>(null);
 
   const activeGroups = initialGroups.filter((g) => !g.archived);
   const archivedGroups = initialGroups.filter((g) => g.archived);
 
   function handleArchive(group: PaceGroupWithAdmins) {
-    setArchivingId(group.id);
+    setChangingGroupId(group.id);
     startTransition(async () => {
       const result = await archivePaceGroupAction({ paceGroupId: group.id });
-      setArchivingId(null);
+      setChangingGroupId(null);
       if (result.ok) {
         toast.success(`${group.name} archived`);
         router.refresh();
       } else {
         toast.error(
           result.errors.formErrors[0] ?? 'Could not archive pace group',
+        );
+      }
+    });
+  }
+
+  function handleReactivate(group: PaceGroupWithAdmins) {
+    setChangingGroupId(group.id);
+    startTransition(async () => {
+      const result = await reactivatePaceGroupAction({
+        paceGroupId: group.id,
+      });
+      setChangingGroupId(null);
+      if (result.ok) {
+        toast.success(`${group.name} reactivated`);
+        router.refresh();
+      } else {
+        toast.error(
+          result.errors.formErrors[0] ?? 'Could not reactivate pace group',
         );
       }
     });
@@ -84,7 +105,7 @@ export function PaceGroupList({
             <PaceGroupCard
               key={group.id}
               group={group}
-              isArchiving={isPending && archivingId === group.id}
+              isArchiving={isPending && changingGroupId === group.id}
               onEdit={() => setFormState({ mode: 'edit', group })}
               onAssignAdmin={() => setAssignGroup(group)}
               onArchive={() => handleArchive(group)}
@@ -98,9 +119,14 @@ export function PaceGroupList({
           <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
             Archived
           </p>
-          <div className="grid gap-4 opacity-70 lg:grid-cols-2">
+          <div className="grid gap-4 lg:grid-cols-2">
             {archivedGroups.map((group) => (
-              <PaceGroupCard key={group.id} group={group} readOnly />
+              <PaceGroupCard
+                key={group.id}
+                group={group}
+                isReactivating={isPending && changingGroupId === group.id}
+                onReactivate={() => handleReactivate(group)}
+              />
             ))}
           </div>
         </div>

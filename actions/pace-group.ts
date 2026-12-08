@@ -10,6 +10,7 @@ import {
   createPaceGroup,
   updatePaceGroup,
   archivePaceGroup,
+  reactivatePaceGroup,
   listPaceGroupsForBatch,
   getPaceGroupById,
   PaceGroupError,
@@ -156,6 +157,50 @@ export async function archivePaceGroupAction(rawInput: unknown) {
     const result = await archivePaceGroup(parsed.data);
 
     revalidatePath('/admin/pace-groups');
+    return { ok: true as const, data: result };
+  } catch (e) {
+    if (e instanceof AuthzError || e instanceof PaceGroupError) {
+      return {
+        ok: false as const,
+        errors: { formErrors: [e.message], fieldErrors: {} },
+      };
+    }
+    return {
+      ok: false as const,
+      errors: {
+        formErrors: [
+          'An unexpected server error occurred. Please try again later.',
+        ],
+        fieldErrors: {},
+      },
+    };
+  }
+}
+
+export async function reactivatePaceGroupAction(rawInput: unknown) {
+  await requireRole(['batch_admin', 'super_admin']);
+  const parsed = archivePaceGroupSchema.safeParse(rawInput);
+  if (!parsed.success) {
+    return { ok: false as const, errors: parsed.error.flatten() };
+  }
+
+  try {
+    const existing = await getPaceGroupById(parsed.data.paceGroupId);
+    if (!existing) {
+      return {
+        ok: false as const,
+        errors: {
+          formErrors: [],
+          fieldErrors: { paceGroupId: ['Pace group not found.'] },
+        },
+      };
+    }
+
+    await requireBatchAccess(existing.batchId);
+    const result = await reactivatePaceGroup(parsed.data);
+
+    revalidatePath('/admin/pace-groups');
+    revalidatePath(`/admin/b/${existing.batchId}/groups`);
     return { ok: true as const, data: result };
   } catch (e) {
     if (e instanceof AuthzError || e instanceof PaceGroupError) {
