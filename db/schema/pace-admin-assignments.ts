@@ -5,23 +5,13 @@ import {
   uuid,
   unique,
   index,
-  pgEnum,
 } from 'drizzle-orm/pg-core';
 import { profiles } from './users';
 import { paceGroups } from './pace-groups';
-import { books } from './books';
 import { relations } from 'drizzle-orm';
 
-export const PACE_ADMIN_DUTIES = [
-  'reflection',
-  'inspiration',
-  'attendance',
-  'daily_task',
-] as const;
-
-export type PaceAdminDuty = (typeof PACE_ADMIN_DUTIES)[number];
-
-export const paceAdminDutyEnum = pgEnum('pace_admin_duty', PACE_ADMIN_DUTIES);
+export const PACE_ADMIN_PROFILE_GROUP_UNIQUE =
+  'pace_admin_profile_group_unique';
 
 export const paceAdminAssignments = pgTable(
   'pace_admin_assignments',
@@ -33,10 +23,6 @@ export const paceAdminAssignments = pgTable(
     paceGroupId: uuid('pace_group_id')
       .notNull()
       .references(() => paceGroups.id, { onDelete: 'cascade' }),
-    duty: paceAdminDutyEnum('duty').notNull(),
-    assignedBookId: uuid('assigned_book_id').references(() => books.id, {
-      onDelete: 'set null',
-    }),
     assignedBy: uuid('assigned_by').references(() => profiles.id, {
       onDelete: 'set null',
     }),
@@ -45,16 +31,12 @@ export const paceAdminAssignments = pgTable(
     updatedAt: timestamp('updated_at').notNull().defaultNow(),
   },
   (table) => [
-    unique('pace_admin_profile_group_duty_unique').on(
+    unique(PACE_ADMIN_PROFILE_GROUP_UNIQUE).on(
       table.profileId,
       table.paceGroupId,
-      table.duty,
     ),
     index('pace_admin_assignments_profile_id_idx').on(table.profileId),
     index('pace_admin_assignments_pace_group_id_idx').on(table.paceGroupId),
-    index('pace_admin_assignments_assigned_book_id_idx').on(
-      table.assignedBookId,
-    ),
   ],
 );
 
@@ -64,10 +46,6 @@ export const paceAdminAssignmentsRelations = relations(
     profile: one(profiles, {
       fields: [paceAdminAssignments.profileId],
       references: [profiles.id],
-    }),
-    book: one(books, {
-      fields: [paceAdminAssignments.assignedBookId],
-      references: [books.id],
     }),
     paceGroup: one(paceGroups, {
       fields: [paceAdminAssignments.paceGroupId],

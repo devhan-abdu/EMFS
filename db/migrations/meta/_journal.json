@@ -134,6 +134,41 @@
       "when": 1794805599486,
       "tag": "0018_chief_morlocks",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1795848776451,
+      "tag": "0019_single_task_content",
+      "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1795898259124,
+      "tag": "0020_allow_positive_curriculum_pace_sizes",
+      "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1796420817177,
+      "tag": "0021_odd_wild_child",
+      "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "7",
+      "when": 1796530979741,
+      "tag": "0022_add_task_local_image_override",
+      "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1796711029250,
+      "tag": "0023_brown_pet_avengers",
+      "breakpoints": true
     }
   ]
 }

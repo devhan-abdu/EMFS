@@ -29,24 +29,36 @@ vi.mock('@/lib/auth/session', () => ({
 }));
 
 // 5. Shared AuthzError class definition
-const { AuthzErrorClass, mockRequireBatchAccess, mockRequireRole } = vi.hoisted(
-  () => {
-    class AuthzError extends Error {
-      code: string;
-      constructor(message: string, code = 'FORBIDDEN') {
-        super(message);
-        this.name = 'AuthzError';
-        this.code = code;
-      }
+const {
+  AuthzErrorClass,
+  PaceAdminErrorClass,
+  mockRequireBatchAccess,
+  mockRequireRole,
+} = vi.hoisted(() => {
+  class AuthzError extends Error {
+    code: string;
+    constructor(message: string, code = 'FORBIDDEN') {
+      super(message);
+      this.name = 'AuthzError';
+      this.code = code;
     }
+  }
 
-    return {
-      AuthzErrorClass: AuthzError,
-      mockRequireBatchAccess: vi.fn(),
-      mockRequireRole: vi.fn(),
-    };
-  },
-);
+  class PaceAdminError extends Error {
+    code: string;
+    constructor(code: string, message: string) {
+      super(message);
+      this.code = code;
+    }
+  }
+
+  return {
+    AuthzErrorClass: AuthzError,
+    PaceAdminErrorClass: PaceAdminError,
+    mockRequireBatchAccess: vi.fn(),
+    mockRequireRole: vi.fn(),
+  };
+});
 
 // 6. Mock authorize module
 vi.mock('@/lib/auth/authorize', () => ({
@@ -75,13 +87,7 @@ vi.mock('@/lib/services/admin/pace-admin-assignment', () => ({
     serviceMocks.assignPaceAdmin(...args),
   removePaceAdminAssignment: (...args: unknown[]) =>
     serviceMocks.removePaceAdminAssignment(...args),
-  PaceAdminError: class PaceAdminError extends Error {
-    code: string;
-    constructor(code: string, message: string) {
-      super(message);
-      this.code = code;
-    }
-  },
+  PaceAdminError: PaceAdminErrorClass,
 }));
 
 import {
@@ -104,7 +110,7 @@ describe('assignPaceAdminAction Boundary', () => {
     expect(result.ok).toBe(false);
     if (!result.ok) {
       expect(result.errors.fieldErrors).toHaveProperty('profileId');
-      expect(result.errors.fieldErrors).toHaveProperty('duty');
+      expect(result.errors.fieldErrors).not.toHaveProperty('duty');
     }
   });
 
@@ -138,7 +144,6 @@ describe('assignPaceAdminAction Boundary', () => {
     const result = await assignPaceAdminAction({
       profileId: validProfileId,
       paceGroupId: validPaceGroupId,
-      duty: 'reflection',
     });
 
     expect(result.ok).toBe(false);
@@ -146,6 +151,58 @@ describe('assignPaceAdminAction Boundary', () => {
       expect(result.errors.formErrors).toContain(
         'You do not have access to this batch.',
       );
+    }
+  });
+
+  it('accepts a group-level assignment without a duty and forwards the actor', async () => {
+    const paceGroupId = 'f47ac10b-58cc-4372-a567-0e02b2c3d479';
+    const profileId = 'a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11';
+    const actorProfileId = 'e0eebc99-9c0b-4ef8-bb6d-6bb9bd380a12';
+    serviceMocks.getPaceGroupById.mockResolvedValue({
+      id: paceGroupId,
+      batchId: 'batch-1',
+    });
+    mockRequireBatchAccess.mockResolvedValue({
+      profile: { id: actorProfileId },
+    });
+    serviceMocks.assignPaceAdmin.mockResolvedValue({
+      id: 'assignment-1',
+      profileId,
+      paceGroupId,
+    });
+
+    const result = await assignPaceAdminAction({ profileId, paceGroupId });
+
+    expect(result.ok).toBe(true);
+    expect(serviceMocks.assignPaceAdmin).toHaveBeenCalledWith(
+      { profileId, paceGroupId },
+      actorProfileId,
+    );
+  });
+
+  it('maps duplicate group assignments to the profile field', async () => {
+    const paceGroupId = 'f47ac10b-58cc-4372-a567-0e02b2c3d479';
+    const profileId = 'a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11';
+    serviceMocks.getPaceGroupById.mockResolvedValue({
+      id: paceGroupId,
+      batchId: 'batch-1',
+    });
+    mockRequireBatchAccess.mockResolvedValue({ profile: { id: 'actor-1' } });
+    serviceMocks.assignPaceAdmin.mockRejectedValue(
+      new PaceAdminErrorClass(
+        'DUPLICATE_ASSIGNMENT',
+        'This person is already assigned to this pace group.',
+      ),
+    );
+
+    const result = await assignPaceAdminAction({ profileId, paceGroupId });
+
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(result.errors.fieldErrors.profileId).toContain(
+        'This person is already assigned to this pace group.',
+      );
+      expect(result.errors.fieldErrors).not.toHaveProperty('duty');
     }
   });
 });

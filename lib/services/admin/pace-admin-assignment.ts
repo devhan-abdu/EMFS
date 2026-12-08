@@ -1,13 +1,13 @@
 import { and, asc, eq } from 'drizzle-orm';
 import { db } from '@/db';
 import {
+  PACE_ADMIN_PROFILE_GROUP_UNIQUE,
   paceAdminAssignments,
-  PaceAdminDuty,
   paceGroups,
   profiles,
   user,
-  books,
 } from '@/db/schema';
+import { isUniqueConstraintViolation } from '@/lib/services/database-errors';
 import type {
   AssignPaceAdminInput,
   RemovePaceAdminAssignmentInput,
@@ -33,12 +33,9 @@ export type PaceAdminAssignmentRow = {
   id: string;
   profileId: string;
   paceGroupId: string;
-  duty: string;
-  assignedBookId: string | null;
 };
 export type PaceAdminAssignmentDetailRow = {
   id: string;
-  duty: PaceAdminDuty;
   notes: string | null;
   createdAt: Date;
   profile: {
@@ -46,18 +43,12 @@ export type PaceAdminAssignmentDetailRow = {
     fullName: string | null;
     email: string;
   };
-  book: {
-    id: string;
-    title: string;
-  } | null;
 };
 
 const ASSIGNMENT_RETURNING = {
   id: paceAdminAssignments.id,
   profileId: paceAdminAssignments.profileId,
   paceGroupId: paceAdminAssignments.paceGroupId,
-  duty: paceAdminAssignments.duty,
-  assignedBookId: paceAdminAssignments.assignedBookId,
 };
 
 export async function getPaceAdminAssignmentById(assignmentId: string) {
@@ -77,7 +68,7 @@ export async function assignPaceAdmin(
   input: AssignPaceAdminInput,
   assignedByProfileId: string,
 ): Promise<PaceAdminAssignmentRow> {
-  const { profileId, paceGroupId, duty, assignedBookId, notes } = input;
+  const { profileId, paceGroupId, notes } = input;
 
   const [group] = await db
     .select({ id: paceGroups.id })
@@ -89,50 +80,58 @@ export async function assignPaceAdmin(
     throw new PaceAdminError('PACE_GROUP_NOT_FOUND', 'Pace group not found.');
   }
 
-  return db.transaction(async (tx) => {
-    const [targetProfile] = await tx
-      .select({ id: profiles.id })
-      .from(profiles)
-      .where(eq(profiles.id, profileId))
-      .limit(1);
+  try {
+    return await db.transaction(async (tx) => {
+      const [targetProfile] = await tx
+        .select({ id: profiles.id })
+        .from(profiles)
+        .where(eq(profiles.id, profileId))
+        .limit(1);
 
-    if (!targetProfile) {
-      throw new PaceAdminError('PROFILE_NOT_FOUND', 'Profile not found.');
-    }
+      if (!targetProfile) {
+        throw new PaceAdminError('PROFILE_NOT_FOUND', 'Profile not found.');
+      }
 
-    const [existing] = await tx
-      .select({ id: paceAdminAssignments.id })
-      .from(paceAdminAssignments)
-      .where(
-        and(
-          eq(paceAdminAssignments.profileId, profileId),
-          eq(paceAdminAssignments.paceGroupId, paceGroupId),
-          eq(paceAdminAssignments.duty, duty),
-        ),
-      )
-      .limit(1);
+      const [existing] = await tx
+        .select({ id: paceAdminAssignments.id })
+        .from(paceAdminAssignments)
+        .where(
+          and(
+            eq(paceAdminAssignments.profileId, profileId),
+            eq(paceAdminAssignments.paceGroupId, paceGroupId),
+          ),
+        )
+        .limit(1);
 
-    if (existing) {
+      if (existing) {
+        throw new PaceAdminError(
+          'DUPLICATE_ASSIGNMENT',
+          'This person is already assigned to this pace group.',
+        );
+      }
+
+      const [created] = await tx
+        .insert(paceAdminAssignments)
+        .values({
+          profileId,
+          paceGroupId,
+          assignedBy: assignedByProfileId,
+          notes,
+        })
+        .returning(ASSIGNMENT_RETURNING);
+
+      return created;
+    });
+  } catch (error) {
+    if (isUniqueConstraintViolation(error, PACE_ADMIN_PROFILE_GROUP_UNIQUE)) {
       throw new PaceAdminError(
         'DUPLICATE_ASSIGNMENT',
-        'This person already holds this duty in this pace group.',
+        'This person is already assigned to this pace group.',
       );
     }
 
-    const [created] = await tx
-      .insert(paceAdminAssignments)
-      .values({
-        profileId,
-        paceGroupId,
-        duty,
-        assignedBookId,
-        assignedBy: assignedByProfileId,
-        notes,
-      })
-      .returning(ASSIGNMENT_RETURNING);
-
-    return created;
-  });
+    throw error;
+  }
 }
 
 export async function removePaceAdminAssignment(
@@ -170,26 +169,21 @@ export async function listPaceAdminAssignments(
   const rows = await db
     .select({
       id: paceAdminAssignments.id,
-      duty: paceAdminAssignments.duty,
       notes: paceAdminAssignments.notes,
       createdAt: paceAdminAssignments.createdAt,
       profileId: profiles.id,
       firstName: profiles.firstName,
       fatherName: profiles.fatherName,
       email: user.email,
-      bookId: books.id,
-      bookTitle: books.title,
     })
     .from(paceAdminAssignments)
     .innerJoin(profiles, eq(paceAdminAssignments.profileId, profiles.id))
     .innerJoin(user, eq(profiles.authUserId, user.id))
-    .leftJoin(books, eq(paceAdminAssignments.assignedBookId, books.id))
     .where(eq(paceAdminAssignments.paceGroupId, paceGroupId))
     .orderBy(asc(paceAdminAssignments.createdAt));
 
   return rows.map((row) => ({
     id: row.id,
-    duty: row.duty,
     notes: row.notes,
     createdAt: row.createdAt,
     profile: {
@@ -198,6 +192,5 @@ export async function listPaceAdminAssignments(
         [row.firstName, row.fatherName].filter(Boolean).join(' ') || null,
       email: row.email,
     },
-    book: row.bookId ? { id: row.bookId, title: row.bookTitle! } : null,
   }));
 }

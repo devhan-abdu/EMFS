@@ -64,8 +64,8 @@ export function PaceGroupFormDialog({
             {discovery
               ? `Create an EMFS pace group for ${discovery.topicName ? `“${discovery.topicName}”` : `Telegram topic #${discovery.messageThreadId}`}.`
               : isEdit
-                ? 'Update the name or minimum and maximum pages per day.'
-                : 'This group will live inside the current batch.'}
+                ? 'Update the group name or daily reading pace.'
+                : 'Create a pace group for this batch.'}
           </DialogDescription>
         </DialogHeader>
 
@@ -178,9 +178,7 @@ function PaceGroupForm({
             id="pg-name"
             name="name"
             value={name}
-            onChange={
-              discovery ? undefined : (e) => setName(e.target.value)
-            }
+            onChange={discovery ? undefined : (e) => setName(e.target.value)}
             readOnly={Boolean(discovery)}
             placeholder="Nur · 10 pages"
             disabled={isPending}

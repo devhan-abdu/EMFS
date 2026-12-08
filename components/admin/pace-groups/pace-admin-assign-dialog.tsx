@@ -13,20 +13,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
-import { Badge } from '@/components/ui/badge';
-import {
-  Field,
-  FieldError,
-  FieldGroup,
-  FieldLabel,
-} from '@/components/ui/field';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select';
+import { Field, FieldGroup, FieldLabel } from '@/components/ui/field';
 import {
   Popover,
   PopoverContent,
@@ -49,8 +36,6 @@ import {
   assignPaceAdminAction,
   removePaceAdminAssignmentAction,
 } from '@/actions/pace-admin';
-import { PACE_ADMIN_DUTIES } from '@/db/schema/pace-admin-assignments';
-import { dutyLabels } from './duty-labels';
 import type { PaceGroupWithAdmins } from './types';
 import type { ProfileSearchResult } from '@/lib/validations/user-search';
 
@@ -74,10 +59,7 @@ export function PaceAdminAssignDialog({
   const [selected, setSelected] = React.useState<ProfileSearchResult | null>(
     null,
   );
-  const [duty, setDuty] =
-    React.useState<(typeof PACE_ADMIN_DUTIES)[number]>('daily_task');
   const [formError, setFormError] = React.useState<string | null>(null);
-  const [dutyError, setDutyError] = React.useState<string | null>(null);
 
   const [isLoadingSuggested, startLoadSuggested] = React.useTransition();
   const [isSearching, startSearch] = React.useTransition();
@@ -88,9 +70,7 @@ export function PaceAdminAssignDialog({
     setQuery('');
     setResults([]);
     setSelected(null);
-    setDuty('daily_task');
     setFormError(null);
-    setDutyError(null);
     setPickerOpen(false);
   }
 
@@ -135,28 +115,23 @@ export function PaceAdminAssignDialog({
   function handleAssign() {
     if (!group || !selected) return;
     setFormError(null);
-    setDutyError(null);
 
     startSubmit(async () => {
       const result = await assignPaceAdminAction({
         profileId: selected.profileId,
         paceGroupId: group.id,
-        duty,
       });
 
       if (result.ok) {
-        toast.success(
-          `${selected.displayName} assigned as ${dutyLabels[duty]}`,
-        );
+        toast.success(`${selected.displayName} assigned to ${group.name}`);
         resetForm();
         onChanged();
         onOpenChange(false);
       } else {
-        const fieldDuty = result.errors?.fieldErrors?.duty?.[0];
-        if (fieldDuty) setDutyError(fieldDuty);
+        const profileError = result.errors?.fieldErrors?.profileId?.[0];
         const errorMsg =
           result.errors?.formErrors?.[0] ??
-          fieldDuty ??
+          profileError ??
           'Could not assign pace admin';
         setFormError(errorMsg);
         toast.error(errorMsg);
@@ -220,9 +195,6 @@ export function PaceAdminAssignDialog({
                     <span className="font-medium text-foreground">
                       {admin.profile.fullName || admin.profile.email}
                     </span>
-                    <Badge variant="secondary" className="ml-2">
-                      {dutyLabels[admin.duty]}
-                    </Badge>
                   </div>
                   <Button
                     variant="ghost"
@@ -327,30 +299,6 @@ export function PaceAdminAssignDialog({
                   </Command>
                 </PopoverContent>
               </Popover>
-            </Field>
-
-            <Field data-invalid={!!dutyError}>
-              <FieldLabel htmlFor="admin-duty">Duty</FieldLabel>
-              <Select
-                value={duty}
-                onValueChange={(v) => {
-                  setDuty((v as typeof duty) ?? 'daily_task');
-                  setDutyError(null);
-                }}
-                disabled={isSubmitting}
-              >
-                <SelectTrigger id="admin-duty" className="w-full">
-                  <SelectValue>{dutyLabels[duty]}</SelectValue>
-                </SelectTrigger>
-                <SelectContent>
-                  {PACE_ADMIN_DUTIES.map((d) => (
-                    <SelectItem key={d} value={d}>
-                      {dutyLabels[d]}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-              {dutyError && <FieldError>{dutyError}</FieldError>}
             </Field>
           </FieldGroup>
 

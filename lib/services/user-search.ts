@@ -153,7 +153,7 @@ export type PaceAdminSearchResult = ProfileSearchResult & {
 };
 
 /**
- * Distinct profiles previously assigned as pace admins (any group / duty).
+ * Distinct profiles previously assigned as pace admins to any group.
  */
 export async function getPreviouslyAssignedPaceAdmins(
   executor: DbOrTx = db,

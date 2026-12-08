@@ -11,15 +11,12 @@ import {
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
-import type { PaceAdminDuty } from '@/db/schema/pace-admin-assignments';
-import { dutyLabels } from './duty-labels';
 
 type VolunteerRequest = {
   id: string;
   name: string;
   group: string;
   appliedOn: string;
-  duties: PaceAdminDuty[];
 };
 
 const mockVolunteers: VolunteerRequest[] = [
@@ -28,14 +25,12 @@ const mockVolunteers: VolunteerRequest[] = [
     name: 'Ruwayda Mahdi',
     group: 'Nur · 10 pages',
     appliedOn: 'Sep 12',
-    duties: ['reflection', 'attendance'],
   },
   {
     id: 'v2',
     name: 'Zeynab Ali',
     group: 'Sakina · 5 pages',
     appliedOn: 'Sep 10',
-    duties: ['daily_task'],
   },
 ];
 
@@ -96,16 +91,6 @@ export function VolunteerRequestsPanel({
                 <p className="text-sm text-muted-foreground">
                   {request.group} · asked on {request.appliedOn}
                 </p>
-                <div className="flex flex-wrap gap-1.5">
-                  {request.duties.map((duty) => (
-                    <span
-                      key={duty}
-                      className="rounded-full bg-accent px-2 py-0.5 text-xs text-primary"
-                    >
-                      {dutyLabels[duty]}
-                    </span>
-                  ))}
-                </div>
               </div>
 
               {decision ? (
