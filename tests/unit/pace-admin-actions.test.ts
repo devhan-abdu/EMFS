@@ -29,32 +29,38 @@ vi.mock('@/lib/auth/session', () => ({
 }));
 
 // 5. Shared AuthzError class definition
-const { AuthzErrorClass, mockRequireBatchAccess } = vi.hoisted(() => {
-  class AuthzError extends Error {
-    code: string;
-    constructor(message: string, code = 'FORBIDDEN') {
-      super(message);
-      this.name = 'AuthzError';
-      this.code = code;
+const { AuthzErrorClass, mockRequireBatchAccess, mockRequireRole } = vi.hoisted(
+  () => {
+    class AuthzError extends Error {
+      code: string;
+      constructor(message: string, code = 'FORBIDDEN') {
+        super(message);
+        this.name = 'AuthzError';
+        this.code = code;
+      }
     }
-  }
 
-  return {
-    AuthzErrorClass: AuthzError,
-    mockRequireBatchAccess: vi.fn(),
-  };
-});
+    return {
+      AuthzErrorClass: AuthzError,
+      mockRequireBatchAccess: vi.fn(),
+      mockRequireRole: vi.fn(),
+    };
+  },
+);
 
 // 6. Mock authorize module
 vi.mock('@/lib/auth/authorize', () => ({
   AuthzError: AuthzErrorClass,
   requireBatchAccess: (...args: unknown[]) => mockRequireBatchAccess(...args),
+  requireRole: (...args: unknown[]) => mockRequireRole(...args),
 }));
 
 // 7. Mock service layer dependencies
 const serviceMocks = {
   getPaceGroupById: vi.fn(),
   assignPaceAdmin: vi.fn(),
+  getPaceAdminAssignmentById: vi.fn(),
+  removePaceAdminAssignment: vi.fn(),
 };
 
 vi.mock('@/lib/services/pace-groups/pace-group', () => ({
@@ -63,8 +69,12 @@ vi.mock('@/lib/services/pace-groups/pace-group', () => ({
 }));
 
 vi.mock('@/lib/services/admin/pace-admin-assignment', () => ({
+  getPaceAdminAssignmentById: (...args: unknown[]) =>
+    serviceMocks.getPaceAdminAssignmentById(...args),
   assignPaceAdmin: (...args: unknown[]) =>
     serviceMocks.assignPaceAdmin(...args),
+  removePaceAdminAssignment: (...args: unknown[]) =>
+    serviceMocks.removePaceAdminAssignment(...args),
   PaceAdminError: class PaceAdminError extends Error {
     code: string;
     constructor(code: string, message: string) {
@@ -74,10 +84,13 @@ vi.mock('@/lib/services/admin/pace-admin-assignment', () => ({
   },
 }));
 
-import { assignPaceAdminAction } from '@/actions/pace-admin';
+import {
+  assignPaceAdminAction,
+  removePaceAdminAssignmentAction,
+} from '@/actions/pace-admin';
 
 beforeEach(() => {
-  vi.clearAllMocks();
+  vi.resetAllMocks();
 });
 
 describe('assignPaceAdminAction Boundary', () => {
@@ -93,6 +106,20 @@ describe('assignPaceAdminAction Boundary', () => {
       expect(result.errors.fieldErrors).toHaveProperty('profileId');
       expect(result.errors.fieldErrors).toHaveProperty('duty');
     }
+  });
+
+  it('checks role before validating input', async () => {
+    mockRequireRole.mockRejectedValue(
+      new AuthzErrorClass('Batch-admin access is required.', 'FORBIDDEN'),
+    );
+
+    await expect(assignPaceAdminAction({})).rejects.toThrow(
+      'Batch-admin access is required.',
+    );
+    expect(mockRequireRole).toHaveBeenCalledWith([
+      'batch_admin',
+      'super_admin',
+    ]);
   });
 
   it('returns formatted error if user lacks authorization for batch', async () => {
@@ -120,5 +147,40 @@ describe('assignPaceAdminAction Boundary', () => {
         'You do not have access to this batch.',
       );
     }
+  });
+});
+
+describe('removePaceAdminAssignmentAction Boundary', () => {
+  it('checks role before validating input', async () => {
+    mockRequireRole.mockRejectedValue(
+      new AuthzErrorClass('Batch-admin access is required.', 'FORBIDDEN'),
+    );
+
+    await expect(removePaceAdminAssignmentAction({})).rejects.toThrow(
+      'Batch-admin access is required.',
+    );
+    expect(mockRequireRole).toHaveBeenCalledWith([
+      'batch_admin',
+      'super_admin',
+    ]);
+  });
+
+  it('does not remove an assignment when its pace group is missing', async () => {
+    const assignmentId = 'f47ac10b-58cc-4372-a567-0e02b2c3d479';
+    const paceGroupId = 'a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11';
+    serviceMocks.getPaceAdminAssignmentById.mockResolvedValue({
+      id: assignmentId,
+      paceGroupId,
+    });
+    serviceMocks.getPaceGroupById.mockResolvedValue(null);
+
+    const result = await removePaceAdminAssignmentAction({ assignmentId });
+
+    expect(result.ok).toBe(false);
+    expect(mockRequireRole).toHaveBeenCalledWith([
+      'batch_admin',
+      'super_admin',
+    ]);
+    expect(serviceMocks.removePaceAdminAssignment).not.toHaveBeenCalled();
   });
 });

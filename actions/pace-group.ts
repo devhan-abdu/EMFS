@@ -1,7 +1,11 @@
 'use server';
 
 import { revalidatePath } from 'next/cache';
-import { AuthzError, requireBatchAccess } from '@/lib/auth/authorize';
+import {
+  AuthzError,
+  requireBatchAccess,
+  requireRole,
+} from '@/lib/auth/authorize';
 import {
   createPaceGroup,
   updatePaceGroup,
@@ -19,6 +23,7 @@ import {
 } from '@/lib/validations/pace-group';
 
 export async function createPaceGroupAction(rawInput: unknown) {
+  await requireRole(['batch_admin', 'super_admin']);
   const parsed = createPaceGroupSchema.safeParse(
     normalizePaceGroupInput(rawInput),
   );
@@ -75,6 +80,7 @@ export async function createPaceGroupAction(rawInput: unknown) {
 }
 
 export async function updatePaceGroupAction(rawInput: unknown) {
+  await requireRole(['batch_admin', 'super_admin']);
   const parsed = updatePaceGroupSchema.safeParse(
     normalizePaceGroupInput(rawInput),
   );
@@ -128,6 +134,7 @@ export async function updatePaceGroupAction(rawInput: unknown) {
 }
 
 export async function archivePaceGroupAction(rawInput: unknown) {
+  await requireRole(['batch_admin', 'super_admin']);
   const parsed = archivePaceGroupSchema.safeParse(rawInput);
   if (!parsed.success) {
     return { ok: false as const, errors: parsed.error.flatten() };
