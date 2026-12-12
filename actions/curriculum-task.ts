@@ -1,45 +1,26 @@
 'use server';
 
 import { revalidatePath } from 'next/cache';
-import { z } from 'zod';
 
 import {
+  ADMIN_ROLES,
   AuthzError,
-  requireBatchAccessForPaceGroup,
+  requirePaceGroupAccess,
+  requireRole,
 } from '@/lib/auth/authorize';
 import { createAndPublishPioneerTask } from '@/lib/services/curriculum/publish-pioneer-task';
 import { publishFollowerTask } from '@/lib/services/curriculum/publish-follower-task';
-
-const baseTaskFields = {
-  batchId: z.string().uuid(),
-  paceGroupId: z.string().uuid(),
-  batchDayNumber: z.coerce.number().int().nonnegative(),
-  scheduledDate: z
-    .string()
-    .regex(/^\d{4}-\d{2}-\d{2}$/, 'scheduledDate must be YYYY-MM-DD'),
-};
-
-const pioneerTaskSchema = z.object({
-  ...baseTaskFields,
-  stepNumber: z.coerce.number().int().positive(),
-  caption: z.string().trim().min(1, 'Caption is required'),
-  startPage: z.coerce.number().int().positive(),
-  endPage: z.coerce.number().int().positive(),
-  captionAm: z.string().trim().optional().or(z.literal('')),
-  imageUrl: z.string().trim().url().optional().or(z.literal('')),
-});
-
-const followerTaskSchema = z.object({
-  ...baseTaskFields,
-  curriculumStepId: z.string().uuid(),
-  localCaptionOverride: z.string().trim().optional().or(z.literal('')),
-});
+import {
+  followerTaskSchema,
+  pioneerTaskSchema,
+} from '@/lib/validations/curriculum';
 
 function normalizeOptionalString(value: string | undefined) {
   return value && value.trim().length > 0 ? value.trim() : undefined;
 }
 
 export async function publishPioneerTaskAction(rawInput: unknown) {
+  await requireRole(ADMIN_ROLES);
   const parsed = pioneerTaskSchema.safeParse(rawInput);
   if (!parsed.success) {
     return {
@@ -49,19 +30,16 @@ export async function publishPioneerTaskAction(rawInput: unknown) {
   }
 
   try {
-    await requireBatchAccessForPaceGroup(
-      parsed.data.paceGroupId,
-      parsed.data.batchId,
-    );
+    await requirePaceGroupAccess(parsed.data.paceGroupId);
 
-    if (parsed.data.startPage >= parsed.data.endPage) {
+    if (parsed.data.startPage > parsed.data.endPage) {
       return {
         ok: false as const,
         errors: {
-          formErrors: ['startPage must be lower than endPage.'],
+          formErrors: ['endPage must be greater than or equal to startPage.'],
           fieldErrors: {
-            startPage: ['startPage must be lower than endPage.'],
-            endPage: ['startPage must be lower than endPage.'],
+            startPage: ['endPage must be greater than or equal to startPage.'],
+            endPage: ['endPage must be greater than or equal to startPage.'],
           },
         },
       };
@@ -69,13 +47,12 @@ export async function publishPioneerTaskAction(rawInput: unknown) {
 
     const result = await createAndPublishPioneerTask({
       ...parsed.data,
-      caption: parsed.data.caption.trim(),
-      captionAm: normalizeOptionalString(parsed.data.captionAm),
+      content: parsed.data.content.trim(),
       imageUrl: normalizeOptionalString(parsed.data.imageUrl),
     });
 
     revalidatePath(`/admin/b/${parsed.data.batchId}`);
-    revalidatePath(`/admin/b/${parsed.data.batchId}/tasks`);
+    revalidatePath(`/admin/g/${parsed.data.paceGroupId}/task`);
 
     return {
       ok: true as const,
@@ -110,6 +87,7 @@ export async function publishPioneerTaskAction(rawInput: unknown) {
 }
 
 export async function publishFollowerTaskAction(rawInput: unknown) {
+  await requireRole(ADMIN_ROLES);
   const parsed = followerTaskSchema.safeParse(rawInput);
   if (!parsed.success) {
     return {
@@ -119,20 +97,15 @@ export async function publishFollowerTaskAction(rawInput: unknown) {
   }
 
   try {
-    await requireBatchAccessForPaceGroup(
-      parsed.data.paceGroupId,
-      parsed.data.batchId,
-    );
+    await requirePaceGroupAccess(parsed.data.paceGroupId);
 
     const result = await publishFollowerTask({
       ...parsed.data,
-      localCaptionOverride: normalizeOptionalString(
-        parsed.data.localCaptionOverride,
-      ),
+      contentOverride: normalizeOptionalString(parsed.data.contentOverride),
     });
 
     revalidatePath(`/admin/b/${parsed.data.batchId}`);
-    revalidatePath(`/admin/b/${parsed.data.batchId}/tasks`);
+    revalidatePath(`/admin/g/${parsed.data.paceGroupId}/task`);
 
     return {
       ok: true as const,

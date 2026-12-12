@@ -1,23 +1,19 @@
-'use server';
-
 import { and, eq, inArray } from 'drizzle-orm';
 
 import { db } from '@/db';
 import { batchMemberships, telegramChats } from '@/db/schema';
-
-import { getCurrentUser } from '@/lib/auth/session';
 import { getBot } from '@/lib/telegram/bot-instance';
 
-export async function getGroupInviteAction(batchId: string) {
-  const user = await getCurrentUser();
+export type GroupInviteResult =
+  { ok: true; url: string } | { ok: false; error: string };
 
-  if (!user || user.via !== 'telegram') {
-    return {
-      ok: false as const,
-      error: 'Please open EMFSC through Telegram.',
-    };
-  }
-
+/**
+ * Generates a short-lived Telegram join-request invite link for an approved/active batch member.
+ */
+export async function createMemberGroupInvite(
+  profileId: string,
+  batchId: string,
+): Promise<GroupInviteResult> {
   const [membership] = await db
     .select({
       chatId: telegramChats.chatId,
@@ -29,7 +25,7 @@ export async function getGroupInviteAction(batchId: string) {
     )
     .where(
       and(
-        eq(batchMemberships.profileId, user.profile.id),
+        eq(batchMemberships.profileId, profileId),
         eq(batchMemberships.batchId, batchId),
         inArray(batchMemberships.status, ['approved', 'active']),
         eq(telegramChats.status, 'active'),
@@ -39,7 +35,7 @@ export async function getGroupInviteAction(batchId: string) {
 
   if (!membership) {
     return {
-      ok: false as const,
+      ok: false,
       error: 'Your batch Telegram group is not ready yet.',
     };
   }
@@ -48,7 +44,7 @@ export async function getGroupInviteAction(batchId: string) {
 
   if (!bot) {
     return {
-      ok: false as const,
+      ok: false,
       error: 'Telegram bot is unavailable.',
     };
   }
@@ -64,14 +60,14 @@ export async function getGroupInviteAction(batchId: string) {
     );
 
     return {
-      ok: true as const,
+      ok: true,
       url: invite.invite_link,
     };
   } catch (error) {
     console.error('Telegram invite creation failed:', error);
 
     return {
-      ok: false as const,
+      ok: false,
       error:
         "Unable to create a group join request. Ask your batch admin to check the bot's Invite Users permission.",
     };

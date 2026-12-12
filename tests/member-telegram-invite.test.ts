@@ -15,7 +15,7 @@ vi.mock('@/lib/telegram/bot-instance', () => ({
   getBot: mocks.getBot,
 }));
 
-import { getGroupInviteAction } from '@/actions/member/telegram';
+import { getGroupInviteAction } from '@/actions/telegram-invite';
 
 function mockMembershipLookup(rows: { chatId: bigint }[]) {
   const query = {

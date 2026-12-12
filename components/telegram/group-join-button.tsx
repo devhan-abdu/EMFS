@@ -3,7 +3,7 @@
 import { useState, useTransition } from 'react';
 import { ArrowRight, LoaderCircle } from 'lucide-react';
 
-import { getGroupInviteAction } from '@/actions/member/telegram';
+import { getGroupInviteAction } from '@/actions/telegram-invite';
 import { Button } from '@/components/ui/button';
 import { loadTelegramWebApp } from '@/components/telegram/telegram-web-app';
 
