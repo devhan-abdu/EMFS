@@ -2,7 +2,7 @@ import {
   disconnectTelegramAction,
   refreshTelegramAction,
 } from '@/actions/telegram';
-import { TelegramActionButton } from '@/components/admin/telegram-action-button';
+import { TelegramActionButton } from '@/components/admin/telegram/telegram-action-button';
 import type { TelegramConnected } from '@/lib/services/telegram/connection';
 
 import { CheckRow } from './check-row';

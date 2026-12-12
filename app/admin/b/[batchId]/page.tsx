@@ -1,4 +1,4 @@
 export {
   default,
   generateMetadata,
-} from '@/components/admin/batch-workspace-page';
+} from '@/components/admin/batches/batch-workspace-page';

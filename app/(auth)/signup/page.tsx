@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import type { Metadata } from 'next';
 
-import { Lotus, LotusWatermark } from '@/components/brand/lotus';
+import { Lotus, LotusWatermark } from '@/components/shared/lotus';
 import { SignUpForm } from '@/components/auth/signup-form';
 
 export const metadata: Metadata = {

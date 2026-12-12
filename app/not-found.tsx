@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { Lotus } from '@/components/brand/lotus';
+import { Lotus } from '@/components/shared/lotus';
 
 export default function NotFoundComponent() {
   return (

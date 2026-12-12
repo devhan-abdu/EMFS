@@ -5,7 +5,7 @@ import {
   connectTelegramAction,
   retryPendingTelegramAction,
 } from '@/actions/telegram';
-import { TelegramActionButton } from '@/components/admin/telegram-action-button';
+import { TelegramActionButton } from '@/components/admin/telegram/telegram-action-button';
 import type { TelegramNotConnected } from '@/lib/services/telegram/connection';
 
 import { Checklist } from './checklist';

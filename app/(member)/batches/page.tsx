@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import type { Metadata } from 'next';
 
-import { Lotus } from '@/components/brand/lotus';
+import { Lotus } from '@/components/shared/lotus';
 import { Button } from '@/components/ui/button';
 import { EmptyState } from '@/components/shared/page-layout';
 import { OpenBatchCard } from '@/components/batches/open-batch-card';
@@ -44,11 +44,11 @@ export default async function PublicBatchesPage() {
           <h1 className="mt-3 font-display text-3xl font-semibold text-foreground md:text-4xl">
             Open reading batches
           </h1>
-            <p className="mt-3 text-sm leading-relaxed text-muted-foreground">
-              These batches are currently accepting registrations. Applications
-              must be submitted through the Telegram Mini App — full batches route
-              you to the waiting list automatically.
-            </p>
+          <p className="mt-3 text-sm leading-relaxed text-muted-foreground">
+            These batches are currently accepting registrations. Applications
+            must be submitted through the Telegram Mini App — full batches route
+            you to the waiting list automatically.
+          </p>
         </div>
 
         {batches.length === 0 ? (

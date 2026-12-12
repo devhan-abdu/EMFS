@@ -6,10 +6,10 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { LogOut, type LucideIcon } from 'lucide-react';
 
-import { WorkspaceSwitcher } from '@/components/admin/WorkspaceSwitcher';
-import { Lotus } from '@/components/brand/lotus';
+import { WorkspaceSwitcher } from '@/components/admin/shell/workspace-switcher';
+import { Lotus } from '@/components/shared/lotus';
 import { ModeToggle } from '@/components/ui/mode-toggle';
-import type { AdminWorkspaceOption } from '@/lib/services/admin/workspace';
+import type { AdminWorkspaceOption } from '@/lib/services/workspace/workspace';
 import {
   Sidebar,
   SidebarContent,
@@ -31,7 +31,7 @@ export interface NavItem {
   icon: LucideIcon;
   badge?: string | number;
 }
-export type { AdminWorkspaceOption } from '@/lib/services/admin/workspace';
+export type { AdminWorkspaceOption } from '@/lib/services/workspace/workspace';
 
 interface AppSidebarShellProps {
   workspaceTitle: string;

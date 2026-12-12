@@ -1,4 +1,4 @@
-import { AdminWorkspaceLayout } from '@/components/admin/admin-workspace-layout';
+import { AdminWorkspaceLayout } from '@/components/admin/shell/admin-workspace-layout';
 
 export default async function PaceGroupLayout({
   children,

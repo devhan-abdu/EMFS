@@ -1,6 +1,6 @@
 import { notFound } from 'next/navigation';
 
-import { BatchSettingsForm } from '@/components/admin/batch-settings-form';
+import { BatchSettingsForm } from '@/components/admin/batches/batch-settings-form';
 import { PageHeader } from '@/components/shared/page-layout';
 import { requireBatchAccess } from '@/lib/auth/authorize';
 import { getBatchDetail } from '@/lib/services/batches/batch-detail';

@@ -11,7 +11,7 @@ import {
   Users,
 } from 'lucide-react';
 
-import { Lotus } from '@/components/brand/lotus';
+import { Lotus } from '@/components/shared/lotus';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Progress } from '@/components/ui/progress';

@@ -5,9 +5,9 @@ import {
   LayoutDashboard,
   UserRoundCheck,
   Users,
+  BookOpen,
   ArrowLeftRight,
   History,
-  TrendingUp,
   Settings,
   Send,
 } from 'lucide-react';
@@ -44,16 +44,16 @@ export function BatchSidebar({
       icon: UserRoundCheck,
     },
     {
-      title: 'Batch Progress',
-      url: `/admin/b/${batchId}/tasks`,
-      icon: TrendingUp,
-    },
-    {
       title: 'Roster & Members',
       url: `/admin/b/${batchId}/members`,
       icon: Users,
     },
     { title: 'Pace Groups', url: `/admin/b/${batchId}/groups`, icon: Users },
+    {
+      title: 'Catalog',
+      url: `/admin/b/${batchId}/catalog`,
+      icon: BookOpen,
+    },
     {
       title: 'Volunteer Requests',
       url: `/admin/b/${batchId}/volunteers`,

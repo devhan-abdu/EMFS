@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import { Fraunces, Plus_Jakarta_Sans } from 'next/font/google';
 import { Toaster } from '@/components/ui/sonner';
-import { ThemeProvider } from '@/components/theme/theme-provider';
+import { ThemeProvider } from '@/components/shared/theme-provider';
 import { TgBootstrap } from '@/components/telegram/tg-bootstrap';
 import { buildTelegramMiniAppUrl } from '@/lib/telegram/mini-app-links';
 import './globals.css';

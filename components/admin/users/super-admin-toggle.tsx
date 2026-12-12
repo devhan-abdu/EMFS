@@ -5,7 +5,7 @@ import { useActionState, useState } from 'react';
 import {
   updateSuperAdminAccessAction,
   type SuperAdminAccessActionState,
-} from '@/actions/admin';
+} from '@/actions/users';
 import { Button } from '@/components/ui/button';
 import { Switch } from '@/components/ui/switch';
 

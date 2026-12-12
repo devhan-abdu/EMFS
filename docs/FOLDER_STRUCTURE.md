@@ -6,24 +6,32 @@ code in the current repo — adjust only with a docs update in the same change.
 ## Top level
 
 ```txt
-EMFS-book-shelf/
-  app/                 Routes, layouts, loading/error UI, auth route handler
-  actions/             Server Actions (thin; one concern per file or feature folder)
+emfs-book-shelf/
+  app/                 Routes, layouts, loading/error UI, API + auth route handlers
+  actions/             Thin Server Actions (Zod parse → authz → lib/services/*)
   components/
     ui/                shadcn primitives (generated / owned copies)
-    shared/            Cross-feature UI (empty states, confirm dialogs)
-    layout/            Shell, nav, mobile chrome
+    shared/            Cross-feature UI (page-layout, rich-text-editor, lotus, theme-provider)
+    <feature>/         Cross-role feature UI (auth/, batches/, catalog/, telegram/)
+    member/            Member workspace UI (member-shell, application-form, reflections, today)
+    admin/             Admin workspace UI (shell/ + feature folders)
   db/
     schema/            Drizzle table definitions
     migrations/        Generated SQL migrations
     index.ts           db client export
   lib/
-    auth/              Better Auth server/client helpers, session helpers
-    services/          Workflows (attendance, reflections, groups)
+    auth/              Better Auth server/client helpers, session & authz helpers
+    config/            App/Telegram environment configuration
+    services/          Business logic & DB queries grouped by feature domain
+    telegram/          Bot instance, client, readiness & messaging helpers
     validations/       Zod schemas shared by forms + actions
     utils/             cn(), formatting, pure helpers
   hooks/               Client hooks only when needed
-  tests/               Unit + e2e (or colocate *.test.ts next to source — pick one at scaffold)
+  scripts/             App-level operational scripts (seed, bot, catalog-transfer)
+  tools/               Self-contained offline data tools (each with own scripts/ & tests/)
+    telegram-import/   Telegram export parser, planner, curriculum importer, scripts & tests
+  telegram-import/     Gitignored local Telegram export data & JSON dumps
+  tests/               Unit + integration tests (vitest)
   public/
   docs/                Product + engineering documentation (this tree)
 ```
@@ -33,79 +41,131 @@ EMFS-book-shelf/
 ```txt
 app/
   (auth)/
-    login/
-    register/
+    signin/
+    signup/
   (member)/
     layout.tsx           Member shell; requires session
-    profile/             Profile page — personal reflections + portfolio (author-only)
-    groups/              Groups page — pace group feeds; read all, post own group only
-    today/               Daily reading mark-done
-  (admin)/
-    layout.tsx           Admin shell; requires admin role
-    members/             Roster + approval queue
-    attendance/          Weekly submitted / not-submitted
-    groups/              Pace groups + schedules
-  (shared)/              Optional: general group / library when scoped
+    batches/             Open batch browsing & detail
+    me/                  Member home, progress, reflections
+    telegram/            Telegram Mini App entry & batch apply
+  admin/
+    layout.tsx           Admin shell
+    page.tsx             Workspace landing redirect
+    platform/            Super-admin workspace (overview, applications, batches, catalog, roles)
+    b/[batchId]/         Batch-admin workspace (overview, applications, catalog, groups, members, move, settings, telegram, volunteers)
+    g/[groupId]/         Pace-admin workspace (overview, attendance, members, progress, task)
   api/
     auth/[...all]/route.ts   Better Auth handler
+    cron/                    Scheduled delivery routes
+    telegram/                Webhook & Mini App auth
   layout.tsx
-  page.tsx               Marketing or redirect into app
+  page.tsx               Landing / redirect into app
 ```
 
-Route groups keep URLs clean while separating member vs admin layouts. Do not
-invent deep link contracts for open product questions — see
-[Open Decisions](./domain/open-decisions.md).
+## `components/` layout
 
-## `actions/` — how to add a Server Action
+```txt
+components/
+  ui/                    shadcn primitives (never add business logic)
+  shared/                Cross-feature & cross-role UI (page-layout, rich-text-editor, lotus, theme-provider)
+  auth/                  Sign-in / sign-up forms
+  batches/               Public / member batch cards
+  catalog/               Shared catalog thumbnails & pagination
+  telegram/              Telegram Mini App bootstrap & join button
+  member/                Member workspace shell & interactive views
+  admin/
+    shell/               Admin shell, workspace layout, workspace switcher, status badge, sidebars/
+    batches/             Batch creation, settings, registration toggle, catalog sequence
+    catalog/             Catalog CRUD, sortable list, Google Books search, cover upload
+    curriculum/          Curriculum task roadmap, step editor, task step triggers/lists
+    intake/              Application management & row actions
+    pace-groups/         Pace groups, placement, allocation, overview, roster & move panels
+    telegram/            Bot connection card, topic mapping, telegram-card/
+    users/               Super-admin role toggle
+```
+
+## `actions/` — thin Server Actions
 
 ```txt
 actions/
+  application-review.ts
+  application.ts
+  auth.ts
+  batch-settings.ts
+  batch-toggle.ts
+  batch.ts
+  catalog.ts
+  curriculum-task.ts
   daily-progress.ts
-  reflections.ts
   membership.ts
-  attendance.ts
+  pace-admin.ts
+  pace-group.ts
+  pace-member-assignment.ts
+  placement.ts
+  task-roadmap.ts
+  telegram-invite.ts
+  telegram.ts
+  user-search.ts
+  users.ts
+  waitlist.ts
 ```
 
 Pattern:
 
 1. `"use server"`
-2. Parse input with Zod from `lib/validations`
-3. Require session + role/membership
-4. Call `lib/services/*`
-5. Return `{ ok: true, data }` or `{ ok: false, errors: [{ field, message, code }] }`
+2. Parse input with Zod from `lib/validations/`
+3. Require session + role/membership (`lib/auth/authorize.ts`)
+4. Call `lib/services/<feature>/`
+5. Revalidate paths and return structured result
 
-Do **not** put SQL or multi-step workflows directly in the action file.
+Do **not** put `@/db` queries, `drizzle-orm` operators, or inline Zod schemas directly in action files, and do **not** create role-based folders (`admin/`, `member/`) inside `actions/` or `lib/services/`.
+
+## `lib/services/` — feature-based domains
+
+```txt
+lib/services/
+  application/         Applications, review, handoff, waitlist, membership lookup
+  batches/             Batch CRUD, overview, status, settings, public queries
+  catalog/             Book catalog CRUD, cover image processing, Google Books, Cloudinary
+  curriculum/          Books, pace overview, pioneer/follower task publishing, roadmap
+  pace-groups/         Pace groups, pace-admin assignment, member allocation & placement
+  progress/            Member home schedule & daily progress
+  telegram/            Bot connection, link codes, topic sync/discovery, invites, task delivery
+  users/               Auth profile lookup, role constants, super-admin access
+  workspace/           Admin shell workspace switcher, landing, platform overview
+  daily-progress.ts    Daily reading completion helpers
+  database-errors.ts   Shared DB error helpers
+  membership.ts        Core batch membership lifecycle transitions
+  registration.ts      Member sign-up service
+  user-search.ts       Profile search for admin assignment
+```
 
 ## `db/` — schema and migrations
 
 ```txt
 db/
-  schema/
-    users.ts
-    groups.ts
-    progress.ts
-    reflections.ts
-    attendance.ts
-    index.ts          re-exports
-  migrations/
-  index.ts            drizzle client
+  schema/              Drizzle table definitions + index.ts re-exports
+  migrations/          Generated SQL migrations
+  index.ts             Drizzle client
 ```
 
-- Schema changes go through **Drizzle migrations** (`drizzle-kit generate` →
-  review SQL → `migrate`).
-- Seeds are separate from migrations (idempotent seed script when introduced).
+- Schema changes go through **Drizzle migrations** (`drizzle-kit generate` → review SQL → `migrate`).
+- Seeds live in `scripts/seed.ts` (separate from migrations).
 
 ## Ownership rules
 
-| Kind               | Home                                              |
-| ------------------ | ------------------------------------------------- |
-| Page / layout      | `app/`                                            |
-| Mutation entry     | `actions/`                                        |
-| Business workflow  | `lib/services/`                                   |
-| Zod input/output   | `lib/validations/`                                |
-| Tables / relations | `db/schema/`                                      |
-| shadcn primitives  | `components/ui/`                                  |
-| Feature UI         | `components/<feature>/` or colocated under `app/` |
+| Kind                        | Home                                                        |
+| --------------------------- | ----------------------------------------------------------- |
+| Routes / layouts            | `app/` (grouped by role/workspace)                          |
+| Server Actions              | `actions/` (thin, feature-named, no `@/db` or inline Zod)   |
+| Business logic & DB queries | `lib/services/<feature>/` (feature-based, never role-based) |
+| Zod schemas                 | `lib/validations/<feature>.ts`                              |
+| Tables / relations          | `db/schema/`                                                |
+| shadcn primitives           | `components/ui/`                                            |
+| Cross-feature UI            | `components/shared/`                                        |
+| Cross-role feature UI       | `components/<feature>/`                                     |
+| Member workspace UI         | `components/member/`                                        |
+| Admin workspace UI          | `components/admin/shell/` & `components/admin/<feature>/`   |
+| Offline export/import tools | `tools/<tool-name>/` (with gitignored raw data at root)     |
 
-Search these homes before adding a duplicate helper. Full hard gates:
-[Development Rules](./DEVELOPMENT_RULES.md).
+Full hard gates: [Development Rules](./DEVELOPMENT_RULES.md).

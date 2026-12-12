@@ -1,12 +1,12 @@
 import type { ReactNode } from 'react';
 import { redirect } from 'next/navigation';
 
-import { BatchSidebar } from '@/components/admin/sidebars/BatchSidebar';
-import { GroupSidebar } from '@/components/admin/sidebars/GroupSidebar';
-import { PlatformSidebar } from '@/components/admin/sidebars/PlatformSidebar';
-import { AdminTopBar } from '@/components/admin/admin-shell';
-import { SidebarRouteCloser } from '@/components/admin/sidebar-route-closer';
-import { WorkspaceVisitTracker } from '@/components/admin/workspace-visit-tracker';
+import { BatchSidebar } from '@/components/admin/shell/sidebars/batch-sidebar';
+import { GroupSidebar } from '@/components/admin/shell/sidebars/group-sidebar';
+import { PlatformSidebar } from '@/components/admin/shell/sidebars/platform-sidebar';
+import { AdminTopBar } from '@/components/admin/shell/admin-shell';
+import { SidebarRouteCloser } from '@/components/admin/shell/sidebar-route-closer';
+import { WorkspaceVisitTracker } from '@/components/admin/shell/workspace-visit-tracker';
 import { SidebarProvider } from '@/components/ui/sidebar';
 import { signOutAction } from '@/actions/auth';
 import {
@@ -16,8 +16,8 @@ import {
   requireSuperAdmin,
 } from '@/lib/auth/authorize';
 import type { CurrentUser } from '@/lib/auth/session';
-import type { AdminWorkspaceScope } from '@/lib/services/admin/workspace';
-import { getAdminWorkspaceData } from '@/lib/services/admin/workspace-data';
+import type { AdminWorkspaceScope } from '@/lib/services/workspace/workspace';
+import { getAdminWorkspaceData } from '@/lib/services/workspace/workspace-data';
 
 export async function AdminWorkspaceLayout({
   children,

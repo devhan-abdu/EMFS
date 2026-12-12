@@ -1,8 +1,8 @@
 import { redirect } from 'next/navigation';
 import type { Metadata } from 'next';
 import { AuthzError, requireBatchAccess } from '@/lib/auth/authorize';
-import { getAdminApplications } from '@/lib/services/admin/application-status';
-import { ApplicationManagementView } from '@/components/admin/application-management-view';
+import { getAdminApplications } from '@/lib/services/application/application-status';
+import { ApplicationManagementView } from '@/components/admin/intake/application-management-view';
 
 type Props = {
   params: Promise<{ batchId: string }>;

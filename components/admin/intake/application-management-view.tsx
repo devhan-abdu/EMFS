@@ -15,8 +15,8 @@ import {
 import type {
   AdminApplication,
   ApplicationStatus,
-} from '@/lib/services/admin/application-status';
-import { ApplicationRowActions } from '@/components/admin/application-row-actions';
+} from '@/lib/services/application/application-status';
+import { ApplicationRowActions } from '@/components/admin/intake/application-row-actions';
 
 const tabs: { value: ApplicationStatus | 'all'; label: string }[] = [
   { value: 'pending', label: 'Pending' },

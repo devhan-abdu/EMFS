@@ -3,16 +3,16 @@ import { notFound, redirect } from 'next/navigation';
 import type { Metadata } from 'next';
 import { ArrowRight, BookOpen } from 'lucide-react';
 import { PageHeader } from '@/components/shared/page-layout';
-import { ApplicationRowActions } from '@/components/admin/application-row-actions';
+import { ApplicationRowActions } from '@/components/admin/intake/application-row-actions';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Progress } from '@/components/ui/progress';
-import { RegistrationToggle } from '@/components/admin/registration-toggle';
+import { RegistrationToggle } from '@/components/admin/batches/registration-toggle';
 import { AuthzError, requireBatchAccess } from '@/lib/auth/authorize';
 import { getBatchDetail } from '@/lib/services/batches/batch-detail';
-import { getBatchOverviewData } from '@/lib/services/admin/batch-overview';
-import { StatusBadge } from '@/components/admin/StatusBadge';
+import { getBatchOverviewData } from '@/lib/services/batches/batch-overview';
+import { StatusBadge } from '@/components/admin/shell/status-badge';
 import {
   deriveBatchStatus,
   batchStatusLabels,

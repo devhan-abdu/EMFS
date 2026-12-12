@@ -1,7 +1,7 @@
 import { redirect } from 'next/navigation';
 import { AuthzError, requireRole } from '@/lib/auth/authorize';
 import { getEligibleBatchAdmins } from '@/lib/services/batches/batch';
-import { CreateBatchForm } from '@/components/admin/create-batch-form';
+import { CreateBatchForm } from '@/components/admin/batches/create-batch-form';
 import { PageHeader } from '@/components/shared/page-layout';
 import { getBatchDetail } from '@/lib/services/batches/batch-detail';
 
