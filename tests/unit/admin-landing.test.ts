@@ -3,8 +3,8 @@ import { describe, expect, it } from 'vitest';
 import {
   buildWorkspaceCookie,
   parseWorkspaceCookie,
-} from '@/lib/services/admin/workspace';
-import { resolveAdminLanding } from '@/lib/services/admin/workspace-landing';
+} from '@/lib/services/workspace/workspace';
+import { resolveAdminLanding } from '@/lib/services/workspace/workspace-landing';
 
 const profileId = 'profile-1';
 const user = { profile: { id: profileId, isSuperAdmin: false } };

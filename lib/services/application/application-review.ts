@@ -100,3 +100,12 @@ export async function reviewApplication(
     };
   });
 }
+
+/**
+ * Looks up an application record by its ID for authorization scoping.
+ */
+export async function getApplicationById(applicationId: string) {
+  return db.query.applications.findFirst({
+    where: eq(applications.id, applicationId),
+  });
+}

@@ -63,6 +63,7 @@ vi.mock('@/db', () => ({
       batchMemberships: { findFirst: vi.fn() },
       paceGroupMemberships: { findFirst: vi.fn(), findMany: vi.fn() },
       batchDailyTasks: { findFirst: vi.fn() },
+      batchBreaks: { findMany: vi.fn().mockResolvedValue([]) },
       curriculumSteps: { findFirst: vi.fn() },
       dailyProgress: { findFirst: vi.fn() },
       books: { findFirst: vi.fn() },
@@ -85,10 +86,11 @@ import {
   getBatchMoveHistory,
   type BatchRosterMember,
 } from '@/lib/services/pace-groups/placement';
+import { attachEmptyPaceAdminEligibilityQuery } from './pace-member-assignment-test-utils';
 
 import { assignMemberAction } from '@/actions/placement';
 
-import { getMemberHomeState } from '@/lib/services/member/get-member-home-state';
+import { getMemberHomeState } from '@/lib/services/progress/member-home-state';
 import { db } from '@/db';
 
 const BATCH_ID = '10000000-0000-4000-8000-000000000001';
@@ -247,80 +249,110 @@ describe('Comprehensive End-to-End QA & Security Suite: Member Placement & Group
       const mockMembers: BatchRosterMember[] = [
         {
           profileId: 'm1',
+          authUserId: 'user-m1',
           name: 'Member 1',
+          firstName: 'Member',
+          fatherName: '1',
+          grandfatherName: null,
           email: 'm1@test.com',
           telegramUsername: null,
           phoneNumber: null,
           pacePreference: '5',
+          membershipId: 'batch-m1',
           batchMembershipStatus: 'active',
           enrolledAt: new Date(),
           placementStatus: 'unplaced',
           paceGroupId: null,
           paceGroupName: null,
+          paceGroupMembershipId: null,
           paceGroupMinPages: null,
           paceGroupMaxPages: null,
           placedAt: null,
         },
         {
           profileId: 'm2',
+          authUserId: 'user-m2',
           name: 'Member 2',
+          firstName: 'Member',
+          fatherName: '2',
+          grandfatherName: null,
           email: 'm2@test.com',
           telegramUsername: null,
           phoneNumber: null,
           pacePreference: '10',
+          membershipId: 'batch-m2',
           batchMembershipStatus: 'active',
           enrolledAt: new Date(),
           placementStatus: 'unplaced',
           paceGroupId: null,
           paceGroupName: null,
+          paceGroupMembershipId: null,
           paceGroupMinPages: null,
           paceGroupMaxPages: null,
           placedAt: null,
         },
         {
           profileId: 'm3',
+          authUserId: 'user-m3',
           name: 'Member 3',
+          firstName: 'Member',
+          fatherName: '3',
+          grandfatherName: null,
           email: 'm3@test.com',
           telegramUsername: null,
           phoneNumber: null,
           pacePreference: '10',
+          membershipId: 'batch-m3',
           batchMembershipStatus: 'active',
           enrolledAt: new Date(),
           placementStatus: 'placed',
           paceGroupId: GROUP_10_ID,
           paceGroupName: 'Group 10',
+          paceGroupMembershipId: 'pgm-m3',
           paceGroupMinPages: 10,
           paceGroupMaxPages: 10,
           placedAt: new Date(),
         },
         {
           profileId: 'm4',
+          authUserId: 'user-m4',
           name: 'Member 4',
+          firstName: 'Member',
+          fatherName: '4',
+          grandfatherName: null,
           email: 'm4@test.com',
           telegramUsername: null,
           phoneNumber: null,
           pacePreference: '20',
+          membershipId: 'batch-m4',
           batchMembershipStatus: 'active',
           enrolledAt: new Date(),
           placementStatus: 'placed',
           paceGroupId: GROUP_20_ID,
           paceGroupName: 'Group 20',
+          paceGroupMembershipId: 'pgm-m4',
           paceGroupMinPages: 20,
           paceGroupMaxPages: 20,
           placedAt: new Date(),
         },
         {
           profileId: 'm5',
+          authUserId: 'user-m5',
           name: 'Member 5',
+          firstName: 'Member',
+          fatherName: '5',
+          grandfatherName: null,
           email: 'm5@test.com',
           telegramUsername: null,
           phoneNumber: null,
           pacePreference: '40',
+          membershipId: 'batch-m5',
           batchMembershipStatus: 'active',
           enrolledAt: new Date(),
           placementStatus: 'unplaced',
           paceGroupId: null,
           paceGroupName: null,
+          paceGroupMembershipId: null,
           paceGroupMinPages: null,
           paceGroupMaxPages: null,
           placedAt: null,
@@ -399,6 +431,7 @@ describe('Comprehensive End-to-End QA & Security Suite: Member Placement & Group
           })),
         })),
       };
+      attachEmptyPaceAdminEligibilityQuery(mockTx);
 
       const result = await assignMemberToPaceGroup(
         {
@@ -458,6 +491,7 @@ describe('Comprehensive End-to-End QA & Security Suite: Member Placement & Group
         })),
         update: vi.fn(),
       };
+      attachEmptyPaceAdminEligibilityQuery(mockTx);
 
       const result = await bulkAssignMembersToPaceGroup(
         {
@@ -514,6 +548,7 @@ describe('Comprehensive End-to-End QA & Security Suite: Member Placement & Group
           })),
         })),
       };
+      attachEmptyPaceAdminEligibilityQuery(mockTx);
 
       const result = await moveMemberToPaceGroup(
         {
@@ -531,7 +566,7 @@ describe('Comprehensive End-to-End QA & Security Suite: Member Placement & Group
       expect(result.audit.fromPaceGroupId).toBe(GROUP_10_ID);
       expect(result.audit.toPaceGroupId).toBe(GROUP_20_ID);
       expect(result.newMembership.paceGroupId).toBe(GROUP_20_ID);
-      expect(updateMock).toHaveBeenCalledTimes(1);
+      expect(updateMock).toHaveBeenCalledTimes(4);
     });
 
     // 17. Cancel confirmation: client action aborts with 0 DB writes
@@ -637,6 +672,7 @@ describe('Comprehensive End-to-End QA & Security Suite: Member Placement & Group
           }),
         }),
       };
+      attachEmptyPaceAdminEligibilityQuery(mockApproveTx);
 
       const approveResult = await approveMoveRequest(
         { requestId: REQUEST_1_ID, batchId: BATCH_ID },
@@ -644,7 +680,7 @@ describe('Comprehensive End-to-End QA & Security Suite: Member Placement & Group
         mockApproveTx as never,
       );
       expect(approveResult.status).toBe('approved');
-      expect(mockApproveTx.update).toHaveBeenCalledTimes(2); // close old membership + update request status
+      expect(mockApproveTx.update).toHaveBeenCalledTimes(5);
 
       // 21. Reject workflow
       const mockRejectTx = {
@@ -836,6 +872,7 @@ describe('Comprehensive End-to-End QA & Security Suite: Member Placement & Group
           }),
         })),
       };
+      attachEmptyPaceAdminEligibilityQuery(mockTx);
 
       await moveMemberToPaceGroup(
         {
@@ -848,9 +885,17 @@ describe('Comprehensive End-to-End QA & Security Suite: Member Placement & Group
         mockTx as never,
       );
 
-      // 1. Old membership closed (status transitioned to switched)
-      expect(updatedList).toHaveLength(1);
-      expect((updatedList[0] as { status: string }).status).toBe('switched');
+      const membershipUpdate = updatedList.find(
+        (value): value is { status: string; switchReason: string } =>
+          typeof value === 'object' &&
+          value !== null &&
+          'switchReason' in value &&
+          typeof value.switchReason === 'string',
+      );
+      expect(membershipUpdate).toMatchObject({
+        status: 'switched',
+        switchReason: 'Audit check',
+      });
 
       // 2. Exactly 2 inserts: 1 new active membership + 1 audit log
       expect(insertedList).toHaveLength(2);
@@ -916,7 +961,7 @@ describe('Comprehensive End-to-End QA & Security Suite: Member Placement & Group
         name: 'Group 10 (10 p/d)',
         minPages: 10,
         maxPages: 10,
-        activeBookId: 'book-1',
+        activeCatalogSlotId: 'slot-1',
         archived: false,
       } as never);
 
@@ -931,19 +976,18 @@ describe('Comprehensive End-to-End QA & Security Suite: Member Placement & Group
       } as never);
       vi.mocked(db.query.curriculumSteps.findFirst).mockResolvedValueOnce({
         id: 'step-1',
-        slotNumber: 1,
+        catalogSlotId: 'slot-1',
         paceSize: 10,
         stepNumber: 1,
         version: 1,
         startPage: 1,
         endPage: 10,
-        caption: 'Read pages 1-10',
+        content: 'Read pages 1-10',
       } as never);
       vi.mocked(db.query.books.findFirst).mockResolvedValueOnce({
         id: 'book-1',
+        catalogSlotId: 'slot-1',
         title: 'Book 1',
-        language: 'en',
-        sequenceOrder: 1,
         author: 'Author',
         pageCount: 300,
       } as never);

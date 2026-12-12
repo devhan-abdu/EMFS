@@ -2,7 +2,7 @@ import { redirect } from 'next/navigation';
 import type { Metadata } from 'next';
 
 import { requireSession } from '@/lib/auth/authorize';
-import { getMemberHomeState } from '@/lib/services/member/get-member-home-state';
+import { getMemberHomeState } from '@/lib/services/progress/member-home-state';
 import { PageHeader } from '@/components/shared/page-layout';
 import { Card, CardContent } from '@/components/ui/card';
 import { ReflectionsClient } from '@/components/member/reflections-client';

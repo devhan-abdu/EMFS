@@ -3,7 +3,7 @@ import { redirect } from 'next/navigation';
 import { Check, Flame, X } from 'lucide-react';
 
 import { requireSession } from '@/lib/auth/authorize';
-import { getMemberHomeState } from '@/lib/services/member/get-member-home-state';
+import { getMemberHomeState } from '@/lib/services/progress/member-home-state';
 import { PageHeader, StatCard } from '@/components/shared/page-layout';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Progress } from '@/components/ui/progress';

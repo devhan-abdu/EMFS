@@ -8,11 +8,15 @@ import {
   user,
 } from '@/db/schema';
 import { isUniqueConstraintViolation } from '@/lib/services/database-errors';
+import {
+  closePaceAdminMemberAssignmentsInTransaction,
+  lockPaceGroupsForMemberOwnership,
+} from '@/lib/services/pace-groups/pace-member-assignment';
 import type {
   AssignPaceAdminInput,
   RemovePaceAdminAssignmentInput,
   ListPaceAdminAssignmentsInput,
-} from '@/lib/services/admin/pace-admin-validation';
+} from '@/lib/validations/pace-admin';
 
 export type PaceAdminErrorCode =
   | 'PACE_GROUP_NOT_FOUND'
@@ -82,6 +86,8 @@ export async function assignPaceAdmin(
 
   try {
     return await db.transaction(async (tx) => {
+      await lockPaceGroupsForMemberOwnership(tx, [paceGroupId]);
+
       const [targetProfile] = await tx
         .select({ id: profiles.id })
         .from(profiles)
@@ -139,16 +145,52 @@ export async function removePaceAdminAssignment(
 ): Promise<{ id: string }> {
   const { assignmentId } = input;
 
-  const existing = await getPaceAdminAssignmentById(assignmentId);
-  if (!existing) {
-    throw new PaceAdminError('ASSIGNMENT_NOT_FOUND', 'Assignment not found.');
-  }
+  return db.transaction(async (tx) => {
+    const [existing] = await tx
+      .select({
+        id: paceAdminAssignments.id,
+        paceGroupId: paceAdminAssignments.paceGroupId,
+      })
+      .from(paceAdminAssignments)
+      .where(eq(paceAdminAssignments.id, assignmentId))
+      .limit(1);
 
-  await db
-    .delete(paceAdminAssignments)
-    .where(eq(paceAdminAssignments.id, assignmentId));
+    if (!existing) {
+      throw new PaceAdminError('ASSIGNMENT_NOT_FOUND', 'Assignment not found.');
+    }
 
-  return { id: assignmentId };
+    await lockPaceGroupsForMemberOwnership(tx, [existing.paceGroupId]);
+
+    const [current] = await tx
+      .select({
+        id: paceAdminAssignments.id,
+        profileId: paceAdminAssignments.profileId,
+        paceGroupId: paceAdminAssignments.paceGroupId,
+      })
+      .from(paceAdminAssignments)
+      .where(eq(paceAdminAssignments.id, assignmentId))
+      .limit(1);
+
+    if (!current) {
+      throw new PaceAdminError('ASSIGNMENT_NOT_FOUND', 'Assignment not found.');
+    }
+
+    await closePaceAdminMemberAssignmentsInTransaction(
+      tx,
+      current.paceGroupId,
+      current.profileId,
+    );
+    const [deleted] = await tx
+      .delete(paceAdminAssignments)
+      .where(eq(paceAdminAssignments.id, assignmentId))
+      .returning({ id: paceAdminAssignments.id });
+
+    if (!deleted) {
+      throw new PaceAdminError('ASSIGNMENT_NOT_FOUND', 'Assignment not found.');
+    }
+
+    return { id: deleted.id };
+  });
 }
 
 export async function listPaceAdminAssignments(

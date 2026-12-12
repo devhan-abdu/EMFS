@@ -6,7 +6,6 @@ import {
   batchDailyTasks,
   batches,
   books,
-  curriculumStepEditions,
   curriculumSteps,
   dailyProgress,
   paceGroupMemberships,
@@ -234,10 +233,7 @@ export async function getMemberHomeState(
           });
           const book = curriculumStep
             ? await db.query.books.findFirst({
-                where: and(
-                  eq(books.catalogSlotId, paceGroup.activeCatalogSlotId),
-                  eq(books.language, 'en'),
-                ),
+                where: eq(books.catalogSlotId, paceGroup.activeCatalogSlotId),
               })
             : null;
 
@@ -247,17 +243,6 @@ export async function getMemberHomeState(
             curriculumStep.catalogSlotId === book.catalogSlotId &&
             curriculumStep.paceSize === paceGroup.maxPages
           ) {
-            const stepEdition = await db.query.curriculumStepEditions.findFirst(
-              {
-                where: and(
-                  eq(
-                    curriculumStepEditions.curriculumStepId,
-                    curriculumStep.id,
-                  ),
-                  eq(curriculumStepEditions.bookId, book.id),
-                ),
-              },
-            );
             const progress = await db.query.dailyProgress.findFirst({
               where: and(
                 eq(dailyProgress.profileId, profileId),
@@ -270,12 +255,10 @@ export async function getMemberHomeState(
               dayNumber,
               task: {
                 ...taskForToday,
-                startPage: stepEdition?.startPage ?? 1,
-                endPage: stepEdition?.endPage ?? 1,
+                startPage: curriculumStep.startPage,
+                endPage: curriculumStep.endPage,
                 content:
-                  taskForToday.localCaptionOverride ??
-                  stepEdition?.caption ??
-                  '',
+                  taskForToday.localCaptionOverride ?? curriculumStep.content,
               },
               book,
               isCompleted: progress?.status === 'done',

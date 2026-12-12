@@ -1,4 +1,4 @@
-import { parseWorkspaceCookie } from '@/lib/services/admin/workspace';
+import { parseWorkspaceCookie } from '@/lib/services/workspace/workspace';
 
 type LandingUser = {
   profile: {

@@ -14,7 +14,7 @@ import {
   type AdminWorkspaceOption,
   buildAdminWorkspaceOptions,
   type AdminWorkspaceScope,
-} from '@/lib/services/admin/workspace';
+} from '@/lib/services/workspace/workspace';
 
 export async function getAdminWorkspaceRecords(currentUser: CurrentUser) {
   const profileId = currentUser.profile.id;

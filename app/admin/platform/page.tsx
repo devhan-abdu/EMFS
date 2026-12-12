@@ -25,7 +25,7 @@ export const metadata: Metadata = {
 };
 
 import { requireSuperAdmin } from '@/lib/auth/authorize';
-import { getAdminOverviewData } from '@/lib/services/admin/services';
+import { getAdminOverviewData } from '@/lib/services/workspace/platform-overview';
 
 const lifecycleLabels = {
   draft: 'Draft',
@@ -170,7 +170,7 @@ export default async function AdminPlatformOverview() {
                         {book.title}
                       </p>
                       <p className="mt-1 text-xs text-muted-foreground">
-                        Book {book.sequenceOrder} · {book.language}
+                        Book {book.sequenceOrder}
                       </p>
                     </div>
                     <time className="shrink-0 whitespace-nowrap text-xs text-muted-foreground">

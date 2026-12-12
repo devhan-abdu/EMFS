@@ -2,12 +2,10 @@
 
 import { revalidatePath } from 'next/cache';
 
-import { eq } from 'drizzle-orm';
-import { db } from '@/db';
-import { applications } from '@/db/schema';
 import { AuthzError, requireBatchAccess } from '@/lib/auth/authorize';
 import { reviewApplicationSchema } from '@/lib/validations/application';
 import {
+  getApplicationById,
   reviewApplication,
   ApplicationReviewError,
   type ReviewApplicationResult,
@@ -29,9 +27,7 @@ export async function reviewApplicationAction(
   }
 
   try {
-    const app = await db.query.applications.findFirst({
-      where: eq(applications.id, parsed.data.applicationId),
-    });
+    const app = await getApplicationById(parsed.data.applicationId);
 
     if (!app) {
       return {

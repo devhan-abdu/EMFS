@@ -80,7 +80,7 @@ vi.mock('@/lib/services/pace-groups/pace-group', () => ({
     serviceMocks.getPaceGroupById(...args),
 }));
 
-vi.mock('@/lib/services/admin/pace-admin-assignment', () => ({
+vi.mock('@/lib/services/pace-groups/pace-admin-assignment', () => ({
   getPaceAdminAssignmentById: (...args: unknown[]) =>
     serviceMocks.getPaceAdminAssignmentById(...args),
   assignPaceAdmin: (...args: unknown[]) =>

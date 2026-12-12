@@ -15,7 +15,7 @@ import {
   assignPaceAdmin,
   listPaceAdminAssignments,
   removePaceAdminAssignment,
-} from '@/lib/services/admin/pace-admin-assignment';
+} from '@/lib/services/pace-groups/pace-admin-assignment';
 
 type SelectChain = {
   from: () => SelectChain;
@@ -44,8 +44,18 @@ function createTransaction(
   insertError?: unknown,
 ) {
   let selectIndex = 0;
+  const updateChain = {
+    set: () => updateChain,
+    where: () => Promise.resolve([]),
+  };
+  const deleteChain = {
+    where: () => ({
+      returning: () => Promise.resolve([{ id: 'assignment-1' }]),
+    }),
+  };
   return {
     select: () => createSelectChain(selectResults[selectIndex++] ?? []),
+    update: () => updateChain,
     insert: () => ({
       values: () => ({
         returning: () => {
@@ -54,6 +64,7 @@ function createTransaction(
         },
       }),
     }),
+    delete: () => deleteChain,
   };
 }
 
@@ -211,19 +222,27 @@ describe('Pace Admin Assignment Service', () => {
   });
 
   it('deletes assignment when record exists during removal', async () => {
-    vi.mocked(db.select).mockReturnValue(
-      createSelectChain([
-        { id: 'assignment-1', paceGroupId: GROUP_ID },
-      ]) as never,
+    const tx = createTransaction(
+      [
+        [{ id: 'assignment-1', paceGroupId: GROUP_ID }],
+        [
+          {
+            id: 'assignment-1',
+            profileId: PROFILE_ONE_ID,
+            paceGroupId: GROUP_ID,
+          },
+        ],
+      ],
+      [],
     );
-    vi.mocked(db.delete).mockReturnValue({
-      where: () => Promise.resolve(),
-    } as never);
+    vi.mocked(db.transaction).mockImplementation((async (
+      callback: (executor: unknown) => unknown,
+    ) => callback(tx)) as never);
 
     const result = await removePaceAdminAssignment({
       assignmentId: '55555555-5555-5555-5555-555555555555',
     });
 
-    expect(result.id).toBe('55555555-5555-5555-5555-555555555555');
+    expect(result.id).toBe('assignment-1');
   });
 });

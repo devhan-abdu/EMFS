@@ -2,28 +2,23 @@
 
 import { revalidatePath } from 'next/cache';
 
-import { db } from '@/db';
 import {
   AuthzError,
   requireBatchAccess,
   requireRole,
 } from '@/lib/auth/authorize';
-import { getTelegramApiPort } from '@/lib/telegram/client';
 import { buildAddToGroupLink } from '@/lib/telegram/add-to-group';
 import {
-  disconnect,
-  retryPendingLinkCode,
-  syncChatInfo,
-} from '@/lib/services/telegram/connection';
-import { syncNewBatchTopics } from '@/lib/services/telegram/topic-sync';
-import { createLinkCode } from '@/lib/services/telegram/link-codes';
-import {
-  createPaceGroupForDiscoveredTopic,
-  mapDiscoveredTopic,
-  TelegramTopicDiscoveryError,
-} from '@/lib/services/telegram/topic-discovery';
+  createBatchLinkCode,
+  createBatchPaceGroupForDiscoveredTopic,
+  disconnectBatchTelegramChat,
+  getBatchConnectBlocker,
+  mapBatchDiscoveredTopic,
+  refreshBatchTelegramChat,
+  retryBatchTelegramConnection,
+} from '@/lib/services/telegram/batch-actions';
+import { TelegramTopicDiscoveryError } from '@/lib/services/telegram/topic-discovery';
 import { PaceGroupError } from '@/lib/services/pace-groups/pace-group';
-import { getConnectBlocker } from '@/lib/telegram/readiness';
 import { TelegramConnectionError } from '@/lib/services/telegram/errors';
 import {
   createLinkCodeActionSchema,
@@ -97,11 +92,10 @@ export async function connectTelegramAction(
       );
     }
 
-    const blocker = await getConnectBlocker(db, parsed.data.batchId);
+    const blocker = await getBatchConnectBlocker(parsed.data.batchId);
     if (blocker) return fail(blocker);
 
-    const linkCode = await createLinkCode(
-      db,
+    const linkCode = await createBatchLinkCode(
       parsed.data.batchId,
       user.profile.id,
     );
@@ -133,12 +127,7 @@ export async function retryPendingTelegramAction(
 
   try {
     await requireBatchAccess(batchId);
-    const api = getTelegramApiPort();
-    const result = await retryPendingLinkCode(db, api, batchId);
-    const report =
-      result.topicSyncMode === 'managed'
-        ? await syncNewBatchTopics(db, api, batchId)
-        : [];
+    const { result, report } = await retryBatchTelegramConnection(batchId);
 
     revalidatePath(`/admin/b/${batchId}/telegram`);
     return {
@@ -163,7 +152,7 @@ export async function refreshTelegramAction(
   formData: FormData,
 ): Promise<TelegramActionState> {
   return runBatchAction(formData, async ({ batchId }) => {
-    await syncChatInfo(db, getTelegramApiPort(), batchId);
+    await refreshBatchTelegramChat(batchId);
     return 'Group information refreshed from Telegram.';
   });
 }
@@ -173,7 +162,7 @@ export async function disconnectTelegramAction(
   formData: FormData,
 ): Promise<TelegramActionState> {
   return runBatchAction(formData, async ({ batchId }) => {
-    const removed = await disconnect(db, getTelegramApiPort(), batchId);
+    const removed = await disconnectBatchTelegramChat(batchId);
 
     return removed
       ? 'Telegram group disconnected. The bot has left the group.'
@@ -197,7 +186,7 @@ export async function mapDiscoveredTopicAction(
 
   try {
     await requireBatchAccess(parsed.data.batchId);
-    const result = await mapDiscoveredTopic(db, parsed.data);
+    const result = await mapBatchDiscoveredTopic(parsed.data);
     revalidatePath(`/admin/b/${parsed.data.batchId}/telegram`);
     return { ok: true, message: result.message };
   } catch (error) {
@@ -236,7 +225,7 @@ export async function createPaceGroupForDiscoveredTopicAction(input: unknown) {
 
   try {
     await requireBatchAccess(parsed.data.batchId);
-    const result = await createPaceGroupForDiscoveredTopic(db, parsed.data);
+    const result = await createBatchPaceGroupForDiscoveredTopic(parsed.data);
     revalidatePath(`/admin/b/${parsed.data.batchId}/telegram`);
     revalidatePath(`/admin/b/${parsed.data.batchId}`);
     revalidatePath('/admin/pace-groups');

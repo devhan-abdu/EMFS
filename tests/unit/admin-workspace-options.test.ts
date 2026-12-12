@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { buildAdminWorkspaceOptions } from '@/lib/services/admin/workspace';
+import { buildAdminWorkspaceOptions } from '@/lib/services/workspace/workspace';
 
 const activeBatch = {
   id: 'batch-active',

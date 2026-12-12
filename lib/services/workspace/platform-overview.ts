@@ -38,22 +38,8 @@ const ADMIN_OVERVIEW_RECENT_BOOK_LIMIT = 5;
 export type AdminCatalogBook = {
   id: string;
   title: string;
-  language: string;
   sequenceOrder: number;
   createdAt: Date;
-};
-
-export type AdminCatalogEditionGap = {
-  sequenceOrder: number;
-  editionCount: number;
-};
-
-export type AdminCatalogCurriculumGap = {
-  id: string;
-  title: string;
-  language: string;
-  sequenceOrder: number;
-  tasksCount: number;
 };
 
 export type AdminBatch = {
@@ -376,7 +362,6 @@ export async function getAdminOverviewData() {
       .select({
         id: books.id,
         title: books.title,
-        language: books.language,
         sequenceOrder: catalogSlots.sequenceOrder,
         createdAt: books.createdAt,
       })
