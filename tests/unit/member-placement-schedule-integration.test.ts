@@ -13,7 +13,6 @@ const {
   mockFindFirstDailyProgress,
   mockFindFirstBook,
   mockFindFirstCurriculumStep,
-  mockFindFirstStepEdition,
   mockFindManyOffsets,
   mockFindFirstWaitlist,
   mockFindFirstApplication,
@@ -36,7 +35,6 @@ const {
   const mockFindFirstDailyProgress = vi.fn();
   const mockFindFirstBook = vi.fn();
   const mockFindFirstCurriculumStep = vi.fn();
-  const mockFindFirstStepEdition = vi.fn();
   const mockFindManyOffsets = vi.fn();
   const mockFindFirstWaitlist = vi.fn();
   const mockFindFirstApplication = vi.fn();
@@ -64,7 +62,6 @@ const {
       },
       batchBreaks: { findMany: mockFindManyBatchBreaks },
       curriculumSteps: { findFirst: mockFindFirstCurriculumStep },
-      curriculumStepEditions: { findFirst: mockFindFirstStepEdition },
       books: { findFirst: mockFindFirstBook },
       batchPacingOffsets: { findMany: mockFindManyOffsets },
       dailyProgress: { findFirst: mockFindFirstDailyProgress },
@@ -87,7 +84,6 @@ const {
     mockFindFirstDailyProgress,
     mockFindFirstBook,
     mockFindFirstCurriculumStep,
-    mockFindFirstStepEdition,
     mockFindManyOffsets,
     mockFindFirstWaitlist,
     mockFindFirstApplication,
@@ -115,7 +111,6 @@ vi.mock('@/db', () => ({
       },
       batchBreaks: { findMany: mockFindManyBatchBreaks },
       curriculumSteps: { findFirst: mockFindFirstCurriculumStep },
-      curriculumStepEditions: { findFirst: mockFindFirstStepEdition },
       books: { findFirst: mockFindFirstBook },
       batchPacingOffsets: { findMany: mockFindManyOffsets },
       dailyProgress: { findFirst: mockFindFirstDailyProgress },
@@ -134,7 +129,7 @@ vi.mock('@/lib/auth/authorize', () => ({
   AuthzError: class AuthzError extends Error {},
 }));
 
-import { getMemberHomeState } from '@/lib/services/member/get-member-home-state';
+import { getMemberHomeState } from '@/lib/services/progress/member-home-state';
 import {
   recordDailyProgressForProfile,
   DailyProgressError,
@@ -163,7 +158,7 @@ describe('Member Placement, Schedule, and Daily Progress Integration', () => {
     name: 'Group 5A (5 p/d)',
     minPages: 5,
     maxPages: 5,
-    activeBookId: BOOK_ID,
+    activeCatalogSlotId: 'slot-1',
     archived: false,
   };
 
@@ -173,28 +168,27 @@ describe('Member Placement, Schedule, and Daily Progress Integration', () => {
     name: 'Group 10B (10 p/d)',
     minPages: 10,
     maxPages: 10,
-    activeBookId: BOOK_ID,
+    activeCatalogSlotId: 'slot-1',
     archived: false,
   };
 
   const mockBook = {
     id: BOOK_ID,
+    catalogSlotId: 'slot-1',
     title: 'The Sealed Nectar',
-    language: 'en',
-    sequenceOrder: 1,
     author: 'Safiur Rahman Mubarakpuri',
     pageCount: 320,
   };
 
   const mockCurriculumStep = {
     id: 'step-1',
-    slotNumber: 1,
+    catalogSlotId: 'slot-1',
     paceSize: 5,
     stepNumber: 1,
     version: 1,
     startPage: 1,
     endPage: 5,
-    caption: 'Read pages 1 to 5.',
+    content: 'Read pages 1 to 5.',
   };
 
   beforeEach(() => {
@@ -203,13 +197,6 @@ describe('Member Placement, Schedule, and Daily Progress Integration', () => {
     mockFindManyBatchBreaks.mockResolvedValue([]);
     mockFindFirstBook.mockResolvedValue(mockBook);
     mockFindFirstCurriculumStep.mockResolvedValue(mockCurriculumStep);
-    mockFindFirstStepEdition.mockResolvedValue({
-      curriculumStepId: mockCurriculumStep.id,
-      bookId: BOOK_ID,
-      startPage: 1,
-      endPage: 5,
-      caption: 'Read pages 1 to 5.',
-    });
   });
 
   describe('1. Unplaced Member Flow & Server-Level Protection', () => {
@@ -309,13 +296,11 @@ describe('Member Placement, Schedule, and Daily Progress Integration', () => {
       const mockTask = {
         id: TASK_A_ID,
         paceGroupId: GROUP_A_ID,
-        bookId: BOOK_ID,
-        dayNumber: 1,
-        startPage: 1,
-        endPage: 5,
-        content: 'Read pages 1 to 5.',
+        curriculumStepId: mockCurriculumStep.id,
+        batchDayNumber: 1,
+        scheduledDate: '2026-10-01',
+        localCaptionOverride: '<b>Read the local task wording.</b>',
         publicationStatus: 'published',
-        book: mockBook,
       };
 
       mockFindFirstDailyTask.mockResolvedValueOnce(mockTask);
@@ -330,6 +315,11 @@ describe('Member Placement, Schedule, and Daily Progress Integration', () => {
         expect(state.schedule.status).toBe('published');
         if (state.schedule.status === 'published') {
           expect(state.schedule.task.id).toBe(TASK_A_ID);
+          expect(state.schedule.task.content).toBe(
+            '<b>Read the local task wording.</b>',
+          );
+          expect(state.schedule.task.startPage).toBe(1);
+          expect(state.schedule.task.endPage).toBe(5);
           expect(state.schedule.isCompleted).toBe(false);
         }
       }
@@ -615,13 +605,7 @@ describe('Member Placement, Schedule, and Daily Progress Integration', () => {
         id: 'step-group-b',
         paceSize: 10,
         endPage: 10,
-      });
-      mockFindFirstStepEdition.mockResolvedValueOnce({
-        curriculumStepId: 'step-group-b',
-        bookId: BOOK_ID,
-        startPage: 1,
-        endPage: 10,
-        caption: 'Read pages 1 to 10.',
+        content: 'Read pages 1 to 10.',
       });
       mockFindFirstDailyProgress.mockResolvedValueOnce(null);
 

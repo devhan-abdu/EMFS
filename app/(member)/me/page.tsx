@@ -11,7 +11,8 @@ import {
 } from 'lucide-react';
 
 import { requireSession } from '@/lib/auth/authorize';
-import { getMemberHomeState } from '@/lib/services/member/get-member-home-state';
+import { sanitizeTelegramHtml } from '@/lib/curriculum/sanitize-telegram-html';
+import { getMemberHomeState } from '@/lib/services/progress/member-home-state';
 import { PageHeader } from '@/components/shared/page-layout';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -204,11 +205,12 @@ export default async function MeHomePage() {
                 </div>
 
                 {state.schedule.task.content && (
-                  <div className="rounded-xl bg-surface-container p-4 text-sm leading-relaxed text-foreground">
-                    <p className="whitespace-pre-line">
-                      {state.schedule.task.content}
-                    </p>
-                  </div>
+                  <div
+                    className="whitespace-pre-line rounded-xl bg-surface-container p-4 text-sm leading-relaxed text-foreground"
+                    dangerouslySetInnerHTML={{
+                      __html: sanitizeTelegramHtml(state.schedule.task.content),
+                    }}
+                  />
                 )}
 
                 <div className="flex items-center justify-between pt-2">

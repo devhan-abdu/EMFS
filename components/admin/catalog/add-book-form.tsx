@@ -29,7 +29,7 @@ import {
 } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
 import { useCoverImageField } from '@/hooks/use-cover-image-field';
-import { PROGRAM_BOOK_CATEGORY_PRESETS } from '@/lib/services/admin/catalog-constants';
+import { PROGRAM_BOOK_CATEGORY_PRESETS } from '@/lib/services/catalog/constants';
 
 const initialState: CreateBookActionResult = { ok: false, errors: [] };
 

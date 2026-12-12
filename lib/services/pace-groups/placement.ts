@@ -24,6 +24,12 @@ import {
   profiles,
   user,
 } from '@/db/schema';
+import {
+  autoAssignMembersInTransaction,
+  closePaceMemberAssignmentInTransaction,
+  lockPaceGroupsForMemberOwnership,
+  movePaceMemberOwnershipInTransaction,
+} from '@/lib/services/pace-groups/pace-member-assignment';
 import type { DbOrTx } from '@/lib/services/membership';
 import type {
   GetBatchRosterFilterInput,
@@ -63,7 +69,7 @@ export type RosterPlacementStatus = 'placed' | 'unplaced';
 
 export type BatchRosterMember = {
   profileId: string;
-  authUserId: string;
+  authUserId: string | null;
   name: string;
   firstName: string | null;
   fatherName: string | null;
@@ -566,6 +572,13 @@ export async function assignMemberToPaceGroup(
       })
       .returning();
 
+    await movePaceMemberOwnershipInTransaction(tx, {
+      profileId,
+      fromPaceGroupId: null,
+      toPaceGroupId: paceGroupId,
+      assignedByProfileId: actorProfileId,
+    });
+
     return {
       membership: newMembership,
       audit,
@@ -696,6 +709,11 @@ export async function moveMemberToPaceGroup(
       );
     }
 
+    await lockPaceGroupsForMemberOwnership(tx, [
+      currentActive.paceGroupId,
+      toPaceGroupId,
+    ]);
+
     const now = new Date();
 
     // 6. Close the previous active membership
@@ -733,6 +751,14 @@ export async function moveMemberToPaceGroup(
         moveDate: now,
       })
       .returning();
+
+    await movePaceMemberOwnershipInTransaction(tx, {
+      profileId,
+      fromPaceGroupId: currentActive.paceGroupId,
+      toPaceGroupId,
+      assignedByProfileId: actorProfileId,
+      groupsAlreadyLocked: true,
+    });
 
     return {
       previousMembershipId: currentActive.id,
@@ -870,6 +896,13 @@ export async function bulkAssignMembersToPaceGroup(
     const activeMap = new Map(
       existingActiveMemberships.map((m) => [m.profileId, m]),
     );
+    const sourceGroupIds = existingActiveMemberships
+      .filter((membership) => membership.paceGroupId !== targetGroupId)
+      .map((membership) => membership.paceGroupId);
+    await lockPaceGroupsForMemberOwnership(tx, [
+      targetGroupId,
+      ...sourceGroupIds,
+    ]);
 
     const now = new Date();
 
@@ -923,6 +956,23 @@ export async function bulkAssignMembersToPaceGroup(
       .insert(membershipMoveAudit)
       .values(auditsToInsert)
       .returning();
+
+    for (const [profileId, previous] of activeMap) {
+      if (previous.paceGroupId !== targetGroupId) {
+        await closePaceMemberAssignmentInTransaction(
+          tx,
+          profileId,
+          previous.paceGroupId,
+          now,
+        );
+      }
+    }
+    await autoAssignMembersInTransaction(tx, {
+      paceGroupId: targetGroupId,
+      profileIds: uniqueProfileIds,
+      assignedByProfileId: actorProfileId,
+      groupAlreadyLocked: true,
+    });
 
     const auditMap = new Map(insertedAudits.map((a) => [a.profileId, a]));
 
@@ -1333,6 +1383,13 @@ export async function approveMoveRequest(
         moveDate: now,
       })
       .returning();
+
+    await movePaceMemberOwnershipInTransaction(tx, {
+      profileId: request.profileId,
+      fromPaceGroupId: currentActive?.paceGroupId ?? null,
+      toPaceGroupId: request.toPaceGroupId,
+      assignedByProfileId: actorProfileId,
+    });
 
     // 8. Update move request record status to approved
     await tx

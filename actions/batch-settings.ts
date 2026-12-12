@@ -1,11 +1,9 @@
 'use server';
 
 import { revalidatePath } from 'next/cache';
-import { eq } from 'drizzle-orm';
 
-import { db } from '@/db';
-import { batches } from '@/db/schema';
 import { requireBatchAccess } from '@/lib/auth/authorize';
+import { updateBatchCadence } from '@/lib/services/batches/batch-settings';
 import {
   BATCH_WEEKDAYS,
   updateBatchCadenceSchema,
@@ -73,27 +71,17 @@ export async function updateBatchCadenceAction(
 
   await requireBatchAccess(parsed.data.batchId);
 
-  const [updated] = await db
-    .update(batches)
-    .set({
-      readingDaysPerWeek: parsed.data.readingDaysPerWeek,
-      updatedAt: new Date(),
-    })
-    .where(eq(batches.id, parsed.data.batchId))
-    .returning({
-      id: batches.id,
-      readingDaysPerWeek: batches.readingDaysPerWeek,
-    });
+  const updated = await updateBatchCadence(
+    parsed.data.batchId,
+    parsed.data.readingDaysPerWeek,
+  );
 
   revalidatePath(`/admin/b/${parsed.data.batchId}`);
   revalidatePath(`/admin/b/${parsed.data.batchId}/settings`);
 
   return {
     ok: true,
-    data: updated ?? {
-      id: parsed.data.batchId,
-      readingDaysPerWeek: parsed.data.readingDaysPerWeek,
-    },
+    data: updated,
   };
 }
 

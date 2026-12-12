@@ -1,14 +1,11 @@
 'use server';
 
-import { eq } from 'drizzle-orm';
 import { headers } from 'next/headers';
 import { redirect } from 'next/navigation';
 
-import { db } from '@/db';
-import { profiles } from '@/db/schema';
-import { hasAdminAssignment } from '@/lib/auth/authorize';
 import { auth } from '@/lib/auth/auth';
 import { registerMember } from '@/lib/services/registration';
+import { hasAdminRedirectAccess } from '@/lib/services/users/auth-profile';
 import {
   signUpSchema,
   signInSchema,
@@ -104,13 +101,7 @@ export async function signInAction(
     };
   }
 
-  const profile = await db.query.profiles.findFirst({
-    where: eq(profiles.authUserId, signInResult.user.id),
-  });
-
-  const hasAdminAccess = profile
-    ? profile.isSuperAdmin || (await hasAdminAssignment(profile.id))
-    : false;
+  const hasAdminAccess = await hasAdminRedirectAccess(signInResult.user.id);
   const targetUrl = hasAdminAccess
     ? (next ?? '/admin')
     : isPublicDestination(next)

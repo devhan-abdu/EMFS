@@ -2,9 +2,6 @@
 
 import { revalidatePath } from 'next/cache';
 
-import { and, eq } from 'drizzle-orm';
-import { db } from '@/db';
-import { batchMemberships } from '@/db/schema';
 import {
   createMembershipSchema,
   transitionMembershipSchema,
@@ -18,6 +15,7 @@ import {
   reenterBatchMembership,
   MembershipError,
 } from '@/lib/services/membership';
+import { getBatchMembershipById } from '@/lib/services/application/membership-lookup';
 import { AuthzError, requireBatchAccess } from '@/lib/auth/authorize';
 
 export async function createMembershipAction(input: unknown) {
@@ -63,9 +61,7 @@ export async function transitionMembershipAction(input: unknown) {
   }
 
   try {
-    const mem = await db.query.batchMemberships.findFirst({
-      where: eq(batchMemberships.id, parsed.data.membershipId),
-    });
+    const mem = await getBatchMembershipById(parsed.data.membershipId);
     if (!mem) {
       return {
         ok: false as const,
@@ -110,9 +106,7 @@ export async function moveMembershipAction(input: unknown) {
   }
 
   try {
-    const mem = await db.query.batchMemberships.findFirst({
-      where: eq(batchMemberships.id, parsed.data.membershipId),
-    });
+    const mem = await getBatchMembershipById(parsed.data.membershipId);
     if (!mem) {
       return {
         ok: false as const,

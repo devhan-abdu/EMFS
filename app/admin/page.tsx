@@ -2,9 +2,9 @@ import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 
 import { AuthzError, requireAdminAccess } from '@/lib/auth/authorize';
-import { resolveAdminLanding } from '@/lib/services/admin/workspace-landing';
-import { ADMIN_LAST_WORKSPACE_COOKIE } from '@/lib/services/admin/workspace';
-import { getAdminWorkspaceRecords } from '@/lib/services/admin/workspace-data';
+import { resolveAdminLanding } from '@/lib/services/workspace/workspace-landing';
+import { ADMIN_LAST_WORKSPACE_COOKIE } from '@/lib/services/workspace/workspace';
+import { getAdminWorkspaceRecords } from '@/lib/services/workspace/workspace-data';
 
 export default async function AdminOverview() {
   let currentUser;

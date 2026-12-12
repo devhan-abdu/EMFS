@@ -67,8 +67,8 @@ import {
 } from '@/lib/auth/authorize';
 import type { CurrentUser } from '@/lib/auth/session';
 import type { Profile } from '@/db/schema';
-import { getAdminApplications } from '@/lib/services/admin/services';
-import { getAdminApplications as getAdminApplicationStatuses } from '@/lib/services/admin/application-status';
+import { getAdminApplications } from '@/lib/services/workspace/platform-overview';
+import { getAdminApplications as getAdminApplicationStatuses } from '@/lib/services/application/application-status';
 import { toggleRegistrationAction } from '@/actions/batch-toggle';
 import { reviewApplicationAction } from '@/actions/application-review';
 import { createMembershipAction } from '@/actions/membership';
@@ -178,6 +178,38 @@ describe('Admin Authorization & Data Isolation Security Suite', () => {
 
       const user = await requirePaceGroupAccess(GROUP_1A_ID);
       expect(user.profile.id).toBe(PACE_ADMIN_1A_USER.profile.id);
+    });
+
+    it('requirePaceGroupAccess permits batch admin of the owning batch', async () => {
+      mockGetCurrentUser.mockReturnValueOnce(BATCH_1_ADMIN_USER);
+      mockFindFirstPaceGroup.mockResolvedValueOnce({
+        id: GROUP_1A_ID,
+        batchId: BATCH_1_ID,
+      });
+      mockFindFirstBatchAdmin.mockResolvedValueOnce({
+        id: 'batch_admin_1',
+        profileId: BATCH_1_ADMIN_USER.profile.id,
+        batchId: BATCH_1_ID,
+      });
+
+      const user = await requirePaceGroupAccess(GROUP_1A_ID);
+
+      expect(user.profile.id).toBe(BATCH_1_ADMIN_USER.profile.id);
+      expect(mockFindFirstPaceAdminAssignment).not.toHaveBeenCalled();
+    });
+
+    it('requirePaceGroupAccess rejects batch admin assigned to another batch', async () => {
+      mockGetCurrentUser.mockReturnValueOnce(BATCH_1_ADMIN_USER);
+      mockFindFirstPaceGroup.mockResolvedValueOnce({
+        id: GROUP_2A_ID,
+        batchId: BATCH_2_ID,
+      });
+      mockFindFirstBatchAdmin.mockResolvedValueOnce(null);
+      mockFindFirstPaceAdminAssignment.mockResolvedValueOnce(null);
+
+      await expect(requirePaceGroupAccess(GROUP_2A_ID)).rejects.toThrowError(
+        AuthzError,
+      );
     });
 
     it('requirePaceGroupAccess throws FORBIDDEN when pace admin tries to access another group', async () => {

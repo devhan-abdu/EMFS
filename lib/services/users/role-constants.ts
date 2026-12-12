@@ -21,7 +21,7 @@ export const rolePermissions: {
   access: Record<AdminRole, boolean>;
 }[] = [
   {
-    area: 'Book catalog & editions',
+    area: 'Book catalog',
     access: {
       super_admin: true,
       batch_admin: false,
