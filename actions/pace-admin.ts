@@ -13,12 +13,12 @@ import {
   listPaceAdminAssignments,
   getPaceAdminAssignmentById,
   PaceAdminError,
-} from '@/lib/services/admin/pace-admin-assignment';
+} from '@/lib/services/pace-groups/pace-admin-assignment';
 import {
   assignPaceAdminSchema,
   removePaceAdminAssignmentSchema,
   listPaceAdminAssignmentsSchema,
-} from '@/lib/services/admin/pace-admin-validation';
+} from '@/lib/validations/pace-admin';
 
 export async function assignPaceAdminAction(rawInput: unknown) {
   await requireRole(['batch_admin', 'super_admin']);
@@ -44,6 +44,7 @@ export async function assignPaceAdminAction(rawInput: unknown) {
 
     revalidatePath('/admin/pace-groups');
     revalidatePath('/admin/platform/roles');
+    revalidatePath(`/admin/b/${group.batchId}/members`);
 
     return { ok: true as const, data: result };
   } catch (e) {
@@ -63,7 +64,7 @@ export async function assignPaceAdminAction(rawInput: unknown) {
       if (e.code === 'DUPLICATE_ASSIGNMENT') {
         return {
           ok: false as const,
-          errors: { formErrors: [], fieldErrors: { duty: [e.message] } },
+          errors: { formErrors: [], fieldErrors: { profileId: [e.message] } },
         };
       }
       return {
@@ -117,6 +118,7 @@ export async function removePaceAdminAssignmentAction(rawInput: unknown) {
     const result = await removePaceAdminAssignment(parsed.data);
 
     revalidatePath('/admin/pace-groups');
+    revalidatePath(`/admin/b/${group.batchId}/members`);
     return { ok: true as const, data: result };
   } catch (e) {
     if (e instanceof AuthzError || e instanceof PaceAdminError) {
