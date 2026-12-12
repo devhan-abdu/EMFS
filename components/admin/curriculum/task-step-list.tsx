@@ -1,0 +1,178 @@
+'use client';
+
+import { useState } from 'react';
+import { Pencil, X } from 'lucide-react';
+import type { ReactNode } from 'react';
+
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { TaskStepEditor } from './task-step-editor';
+
+export interface TaskStepItem {
+  id: string;
+  stepNumber: number;
+  version: number;
+  startPage: number;
+  endPage: number;
+  content: string;
+  imageUrl?: string | null;
+  scheduledDate?: string;
+  publicationStatus?: 'draft' | 'published';
+  deliveryStatus?: string | null;
+  isBankStep?: boolean;
+}
+
+export interface TaskStepListProps {
+  steps: TaskStepItem[];
+  canEdit?: boolean;
+  allowImageChange?: boolean;
+  onSaveStep?: (
+    stepId: string,
+    content: string,
+    imageFile?: File | null,
+  ) => Promise<boolean | void> | boolean | void;
+  renderEditor?: (step: TaskStepItem, onClose: () => void) => ReactNode;
+  savingStepId?: string | null;
+  initialActiveId?: string | null;
+}
+
+export function TaskStepList({
+  steps,
+  canEdit = false,
+  allowImageChange = false,
+  onSaveStep,
+  renderEditor,
+  savingStepId,
+  initialActiveId = null,
+}: TaskStepListProps) {
+  const [activeId, setActiveId] = useState<string | null>(initialActiveId);
+
+  if (steps.length === 0) {
+    return (
+      <div className="py-8 text-center text-xs text-muted-foreground border border-dashed rounded-lg">
+        No task steps available for this pace tier yet.
+      </div>
+    );
+  }
+
+  return (
+    <div className="w-full max-w-full space-y-4">
+      {steps.map((step) => {
+        const isOpen = activeId === step.id;
+        const isPublished = step.publicationStatus === 'published';
+        const isScheduled =
+          step.deliveryStatus === 'pending' ||
+          step.deliveryStatus === 'sending';
+        const canEditStep =
+          canEdit &&
+          !isPublished &&
+          step.deliveryStatus !== 'sending' &&
+          step.deliveryStatus !== 'sent';
+
+        return (
+          <div
+            key={step.id}
+            className={`w-full max-w-full min-w-0 overflow-hidden rounded-xl border transition-all ${
+              isOpen
+                ? 'border-border bg-card shadow-sm'
+                : 'border-border/80 bg-card hover:border-border hover:bg-muted/20'
+            }`}
+          >
+            {/* Step Card Header */}
+            <div
+              onClick={() => setActiveId(isOpen ? null : step.id)}
+              className="flex w-full min-w-0 cursor-pointer items-center justify-between gap-4 p-4 select-none"
+            >
+              <div className="flex min-w-0 flex-1 flex-col gap-2">
+                <span className="text-sm font-semibold text-foreground tracking-tight truncate">
+                  Step {step.stepNumber}
+                </span>
+                <span className="text-xs text-muted-foreground font-mono truncate">
+                  Pages {step.startPage}–{step.endPage}
+                  {step.scheduledDate ? ` · ${step.scheduledDate}` : ''}
+                </span>
+              </div>
+
+              <div
+                className="flex shrink-0 items-center gap-2"
+                onClick={(e) => e.stopPropagation()}
+              >
+                <span className="px-2 text-xs font-mono font-medium text-muted-foreground">
+                  v{step.version}
+                </span>
+
+                {/* Status Badges */}
+                {isPublished ? (
+                  <Badge
+                    variant="secondary"
+                    className="h-6 px-2 text-xs font-normal"
+                  >
+                    Published
+                  </Badge>
+                ) : isScheduled ? (
+                  <Badge
+                    variant="outline"
+                    className="h-6 px-2 text-xs font-normal"
+                  >
+                    Scheduled
+                  </Badge>
+                ) : !step.isBankStep ? (
+                  <Badge
+                    variant="outline"
+                    className="h-6 px-2 text-xs font-normal text-muted-foreground"
+                  >
+                    Draft
+                  </Badge>
+                ) : null}
+
+                {canEditStep && (
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    className="size-7 shrink-0 rounded-full"
+                    onClick={() => setActiveId(isOpen ? null : step.id)}
+                    aria-label={isOpen ? 'Close editor' : 'Edit step'}
+                  >
+                    {isOpen ? (
+                      <X className="size-3.5" />
+                    ) : (
+                      <Pencil className="size-3.5" />
+                    )}
+                  </Button>
+                )}
+              </div>
+            </div>
+
+            {isOpen && (
+              <div className="space-y-4 px-4 pb-4 pt-2">
+                <div className="space-y-2">
+                  {renderEditor && canEditStep ? (
+                    renderEditor(step, () => setActiveId(null))
+                  ) : (
+                    <TaskStepEditor
+                      initialContent={step.content}
+                      imageUrl={step.imageUrl}
+                      readOnly={!canEditStep}
+                      allowImageChange={allowImageChange}
+                      saving={savingStepId === step.id}
+                      onSave={async (newContent, imageFile) => {
+                        const saved = await onSaveStep?.(
+                          step.id,
+                          newContent,
+                          imageFile,
+                        );
+                        if (saved !== false) setActiveId(null);
+                      }}
+                      onCancel={() => setActiveId(null)}
+                      subtitle={`Step ${step.stepNumber} · Pages ${step.startPage}–${step.endPage}`}
+                    />
+                  )}
+                </div>
+              </div>
+            )}
+          </div>
+        );
+      })}
+    </div>
+  );
+}

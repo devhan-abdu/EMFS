@@ -7,7 +7,7 @@ import {
   NotebookPen,
 } from 'lucide-react';
 
-import { Lotus } from '@/components/brand/lotus';
+import { Lotus } from '@/components/shared/lotus';
 import { Button } from '@/components/ui/button';
 import { OpenBatchCard } from '@/components/batches/open-batch-card';
 import { FeaturedBatchCard } from '@/components/batches/featured-batch-card';

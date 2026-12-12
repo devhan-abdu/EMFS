@@ -3,7 +3,7 @@ import { redirect } from 'next/navigation';
 import type { Metadata } from 'next';
 import { ChevronLeft } from 'lucide-react';
 import { PageHeader } from '@/components/shared/page-layout';
-import { CreateBatchForm } from '@/components/admin/create-batch-form';
+import { CreateBatchForm } from '@/components/admin/batches/create-batch-form';
 import { getEligibleBatchAdmins } from '@/lib/services/batches/batch';
 import { AuthzError, requireRole } from '@/lib/auth/authorize';
 

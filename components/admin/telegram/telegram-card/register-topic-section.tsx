@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { Send } from 'lucide-react';
 
-import { TelegramTopicMappingForm } from '@/components/admin/telegram-topic-mapping-form';
+import { TelegramTopicMappingForm } from '@/components/admin/telegram/telegram-topic-mapping-form';
 import type { TelegramConnected } from '@/lib/services/telegram/connection';
 
 import { Section } from './section';

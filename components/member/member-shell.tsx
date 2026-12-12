@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { BookOpenCheck, LineChart, NotebookPen } from 'lucide-react';
 
-import { Lotus } from '@/components/brand/lotus';
+import { Lotus } from '@/components/shared/lotus';
 import { cn } from '@/lib/utils';
 
 const memberNav = [

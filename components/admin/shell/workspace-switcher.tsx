@@ -37,7 +37,7 @@ import {
   DrawerTitle,
 } from '@/components/ui/drawer';
 import { useSidebar } from '@/components/ui/sidebar';
-import type { AdminWorkspaceOption } from '@/lib/services/admin/workspace';
+import type { AdminWorkspaceOption } from '@/lib/services/workspace/workspace';
 
 const LIST_LIMIT = 8;
 

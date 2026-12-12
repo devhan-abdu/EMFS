@@ -1,6 +1,6 @@
 import { ReactNode } from 'react';
 
-import { Lotus } from '@/components/brand/lotus';
+import { Lotus } from '@/components/shared/lotus';
 import { cn } from '@/lib/utils';
 
 export function PageHeader({
@@ -15,24 +15,26 @@ export function PageHeader({
   actions?: ReactNode;
 }) {
   return (
-    <div className="flex flex-col gap-5 rise-in lg:flex-row lg:items-end lg:justify-between">
-      <div className="space-y-2">
+    <div className="flex flex-col gap-5 rise-in min-w-0 lg:flex-row lg:items-end lg:justify-between">
+      <div className="space-y-2 min-w-0">
         {eyebrow ? (
           <p className="text-xs font-semibold uppercase tracking-[0.16em] text-teal">
             {eyebrow}
           </p>
         ) : null}
-        <h1 className="font-display text-3xl font-semibold text-foreground md:text-[2.5rem] md:leading-tight">
+        <h1 className="font-display text-3xl font-semibold text-foreground md:text-[2.5rem] md:leading-tight break-words">
           {title}
         </h1>
         {description ? (
-          <p className="max-w-2xl text-sm leading-relaxed text-muted-foreground">
+          <p className="max-w-2xl text-sm leading-relaxed text-muted-foreground break-words">
             {description}
           </p>
         ) : null}
       </div>
       {actions ? (
-        <div className="flex flex-wrap items-center gap-3">{actions}</div>
+        <div className="flex flex-wrap items-center gap-3 shrink-0">
+          {actions}
+        </div>
       ) : null}
     </div>
   );

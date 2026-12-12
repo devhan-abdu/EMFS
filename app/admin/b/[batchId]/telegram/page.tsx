@@ -1,6 +1,6 @@
 import { notFound } from 'next/navigation';
 
-import { TelegramConnectionCard } from '@/components/admin/telegram-connection-card';
+import { TelegramConnectionCard } from '@/components/admin/telegram/telegram-connection-card';
 import { PageHeader } from '@/components/shared/page-layout';
 import { db } from '@/db';
 import { requireBatchAccess } from '@/lib/auth/authorize';
