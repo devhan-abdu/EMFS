@@ -14,6 +14,8 @@ const ERROR_MESSAGES: Record<string, string> = {
     'Cannot open registration: at least one non-archived pace group is required.',
   BATCH_FULL:
     'Cannot open registration: the batch is currently at maximum capacity.',
+  TELEGRAM_NOT_CONNECTED:
+    'Cannot open registration: connect an active Telegram group first.',
 };
 
 export function RegistrationToggle({

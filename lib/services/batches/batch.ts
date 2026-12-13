@@ -6,6 +6,7 @@ import {
   batchMemberships,
   paceGroups,
   profiles,
+  telegramChats,
   user,
 } from '@/db/schema';
 import { isUniqueConstraintViolation } from '@/lib/services/database-errors';
@@ -32,6 +33,7 @@ export type BatchErrorCode =
   | 'NO_BATCH_ADMIN'
   | 'NO_PACE_GROUP'
   | 'BATCH_FULL'
+  | 'TELEGRAM_NOT_CONNECTED'
   | 'DUPLICATE_NAME';
 
 export const CAPACITY_STATUSES = ['approved', 'active'] as const;
@@ -376,6 +378,25 @@ export async function validateBatchRegistrationGate(
 
   if (currentMemberCount >= batch.maxMembers) {
     throw new BatchError('BATCH_FULL');
+  }
+
+  // Condition 4: Active Telegram group connected.
+  const [telegramChatResult] = await executor
+    .select({
+      total: count(),
+    })
+    .from(telegramChats)
+    .where(
+      and(
+        eq(telegramChats.batchId, batchId),
+        eq(telegramChats.status, 'active'),
+      ),
+    );
+
+  const activeTelegramCount = Number(telegramChatResult?.total ?? 0);
+
+  if (activeTelegramCount < 1) {
+    throw new BatchError('TELEGRAM_NOT_CONNECTED');
   }
 }
 
