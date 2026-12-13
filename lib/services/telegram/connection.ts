@@ -228,7 +228,7 @@ export async function findPendingLinkCode(
       isNull(telegramLinkCodes.usedAt),
       gt(telegramLinkCodes.expiresAt, now),
     ),
-    columns: { code: true },
+    columns: { code: true, batchId: true },
   });
 }
 
