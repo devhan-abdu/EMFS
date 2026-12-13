@@ -1,4 +1,5 @@
 import { Api } from 'grammy';
+import { BOT_ADMIN_RIGHTS } from '../lib/telegram/constants';
 
 /**
  * Usage:
@@ -26,8 +27,14 @@ async function main() {
 
   await api.setWebhook(arg, {
     secret_token: secret,
-    allowed_updates: ['message', 'my_chat_member', 'chat_join_request'],
+    allowed_updates: [
+      'message',
+      'my_chat_member',
+      'chat_join_request',
+      'callback_query',
+    ],
   });
+  await api.setMyDefaultAdministratorRights({ rights: BOT_ADMIN_RIGHTS });
   const info = await api.getWebhookInfo();
   console.log('Webhook set:', {
     url: info.url,

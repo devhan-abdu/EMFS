@@ -4,11 +4,18 @@ import {
   applyBotMembershipChange,
   findPendingLinkCode,
   migrateChatId,
+  retryPendingLinkCode,
 } from '@/lib/services/telegram/connection';
 import { attemptLink } from './start';
-import { restoreLinkedChat } from '@/lib/services/telegram/topic-sync';
+import {
+  restoreLinkedChat,
+  syncNewBatchTopics,
+} from '@/lib/services/telegram/topic-sync';
 import { toApiPort } from '../api-port-adapter';
-import { describeTelegramError } from '@/lib/services/telegram/errors';
+import {
+  describeTelegramError,
+  TelegramConnectionError,
+} from '@/lib/services/telegram/errors';
 
 export function registerChatEventHandlers(bot: Bot) {
   bot.on('my_chat_member', async (ctx) => {
@@ -51,10 +58,28 @@ export function registerChatEventHandlers(bot: Bot) {
   });
 
   bot.on('message:migrate_to_chat_id', async (ctx) => {
-    await migrateChatId(
-      db,
-      BigInt(ctx.chat.id),
-      BigInt(ctx.msg.migrate_to_chat_id),
-    );
+    const oldChatId = BigInt(ctx.chat.id);
+    const newChatId = BigInt(ctx.msg.migrate_to_chat_id);
+
+    await migrateChatId(db, oldChatId, newChatId);
+
+    const pending = await findPendingLinkCode(db, newChatId);
+    if (!pending) return;
+
+    try {
+      const api = toApiPort(ctx.api);
+      const result = await retryPendingLinkCode(db, api, pending.batchId);
+      const text =
+        result.topicSyncMode === 'managed'
+          ? `Connected to "${result.batchName}".\n${(await syncNewBatchTopics(db, api, result.batchId)).join('\n')}`
+          : `Connected to "${result.batchName}".\nOpen the batch page in the system to configure the existing topic mappings.`;
+
+      await ctx.api
+        .sendMessage(ctx.msg.migrate_to_chat_id, text)
+        .catch(() => {});
+    } catch (error) {
+      if (error instanceof TelegramConnectionError) return;
+      console.error('[telegram] migrate_to_chat_id auto-link failed:', error);
+    }
   });
 }
