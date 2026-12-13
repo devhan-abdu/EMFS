@@ -146,13 +146,9 @@ export function CreateBatchForm({
             <CardTitle className="font-display text-xl">
               Telegram connection
             </CardTitle>
-            <CardDescription>
-              Choose whether this batch will use a new or existing Telegram
-              group.
-            </CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
-            <fieldset className="space-y-4">
+            <fieldset className="grid gap-4 sm:grid-cols-2">
               <legend className="sr-only">Telegram connection option</legend>
               <label className="block cursor-pointer">
                 <input
@@ -165,12 +161,7 @@ export function CreateBatchForm({
                   onChange={() => setTelegramTopicSyncMode('managed')}
                 />
                 <div className="rounded-lg border border-border p-4 peer-checked:border-primary peer-checked:bg-accent peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-ring">
-                  <p className="font-medium">Create a new Telegram group</p>
-                  <p className="mt-2 text-sm text-muted-foreground">
-                    I don&apos;t have a Telegram group yet. I&apos;ll create one
-                    after setting up this batch. EMFS will automatically create
-                    the required topics after connecting the bot.
-                  </p>
+                  <p className="font-medium">New Telegram group</p>
                 </div>
               </label>
               <label className="block cursor-pointer">
@@ -184,13 +175,7 @@ export function CreateBatchForm({
                   onChange={() => setTelegramTopicSyncMode('manual')}
                 />
                 <div className="rounded-lg border border-border p-4 peer-checked:border-primary peer-checked:bg-accent peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-ring">
-                  <p className="font-medium">
-                    Connect an existing Telegram group
-                  </p>
-                  <p className="mt-2 text-sm text-muted-foreground">
-                    This batch already has a Telegram group. I want to preserve
-                    its existing topics and connect them to EMFS.
-                  </p>
+                  <p className="font-medium">Existing Telegram group</p>
                 </div>
               </label>
             </fieldset>

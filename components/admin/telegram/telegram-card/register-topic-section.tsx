@@ -46,7 +46,7 @@ export function RegisterTopicsSection({
         In each topic send <Code>/register_topic name</Code>, then refresh.
       </p>
       {discoveredTopics.length > 0 ? (
-        <div className="space-y-3">
+        <div className="space-y-4">
           {discoveredTopics.map((topic) => (
             <TelegramTopicMappingForm
               key={topic.id}
