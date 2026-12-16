@@ -1,14 +1,4 @@
-import {
-  and,
-  asc,
-  count,
-  eq,
-  ilike,
-  inArray,
-  isNull,
-  or,
-  sql,
-} from 'drizzle-orm';
+import { and, asc, count, eq, ilike, inArray, isNull, or } from 'drizzle-orm';
 import { db } from '@/db';
 import {
   batchMemberships,
@@ -43,6 +33,7 @@ export type PaceMemberAssignmentErrorCode =
   | 'MEMBER_NOT_IN_GROUP'
   | 'PACE_ADMIN_NOT_ASSIGNED_TO_GROUP'
   | 'ASSIGNMENT_NOT_AUTOMATIC'
+  | 'MEMBER_NOT_ASSIGNED'
   | 'REBALANCE_PLAN_STALE';
 
 export class PaceMemberAssignmentError extends Error {
@@ -113,9 +104,10 @@ export async function lockPaceGroupsForMemberOwnership(
 
   for (const paceGroupId of uniqueGroupIds) {
     await executor
-      .update(paceGroups)
-      .set({ updatedAt: sql`${paceGroups.updatedAt}` })
-      .where(eq(paceGroups.id, paceGroupId));
+      .select({ id: paceGroups.id })
+      .from(paceGroups)
+      .where(eq(paceGroups.id, paceGroupId))
+      .for('update');
   }
 }
 
@@ -159,10 +151,11 @@ async function assertActivePaceGroup(
   executor: DbOrTx,
   batchId: string,
   paceGroupId: string,
-): Promise<void> {
+): Promise<{ id: string; name: string }> {
   const [group] = await executor
     .select({
       id: paceGroups.id,
+      name: paceGroups.name,
       batchId: paceGroups.batchId,
       archived: paceGroups.archived,
     })
@@ -182,6 +175,7 @@ async function assertActivePaceGroup(
       'Members cannot be assigned to an archived pace group.',
     );
   }
+  return { id: group.id, name: group.name };
 }
 
 async function assertActiveGroupMember(
@@ -234,20 +228,17 @@ async function getEligibleAdmins(
     .from(paceAdminAssignments)
     .innerJoin(profiles, eq(profiles.id, paceAdminAssignments.profileId))
     .innerJoin(user, eq(user.id, profiles.authUserId))
-    .where(
-      and(
-        eq(paceAdminAssignments.paceGroupId, paceGroupId),
-        eq(profiles.role, 'pace_admin'),
-      ),
-    )
+    .where(eq(paceAdminAssignments.paceGroupId, paceGroupId))
     .orderBy(asc(profiles.id));
 }
 
 async function getAdminLoads(
   executor: DbOrTx,
   paceGroupId: string,
+  admins?: EligibleAdmin[],
 ): Promise<PaceMemberAdminLoad[]> {
-  const eligibleAdmins = await getEligibleAdmins(executor, paceGroupId);
+  const eligibleAdmins =
+    admins ?? (await getEligibleAdmins(executor, paceGroupId));
   if (eligibleAdmins.length === 0) return [];
 
   const rows = await executor
@@ -279,14 +270,12 @@ async function assertEligiblePaceAdmin(
   paceAdminProfileId: string,
 ): Promise<void> {
   const [eligibleAdmin] = await executor
-    .select({ profileId: profiles.id })
+    .select({ profileId: paceAdminAssignments.profileId })
     .from(paceAdminAssignments)
-    .innerJoin(profiles, eq(profiles.id, paceAdminAssignments.profileId))
     .where(
       and(
         eq(paceAdminAssignments.paceGroupId, paceGroupId),
         eq(paceAdminAssignments.profileId, paceAdminProfileId),
-        eq(profiles.role, 'pace_admin'),
       ),
     )
     .limit(1);
@@ -398,7 +387,11 @@ export async function autoAssignMembersInTransaction(
 
   if (unassignedProfileIds.length === 0) return [];
 
-  const currentLoads = await getAdminLoads(executor, input.paceGroupId);
+  const currentLoads = await getAdminLoads(
+    executor,
+    input.paceGroupId,
+    eligibleAdmins,
+  );
   const allocations = allocatePaceMembersFairly(
     unassignedProfileIds,
     currentLoads,
@@ -414,6 +407,7 @@ export async function autoAssignMembersInTransaction(
       startedAt: now,
     }));
 
+  if (assignments.length === 0) return [];
   return executor.insert(paceMemberAssignments).values(assignments).returning();
 }
 
@@ -454,25 +448,33 @@ export async function getPaceMemberAssignmentWorkspace(
   input: PaceMemberAssignmentWorkspaceInput,
 ): Promise<PaceMemberAssignmentWorkspace> {
   const { batchId, paceGroupId, search } = input;
-  const page = input.page ?? 1;
-  await assertActivePaceGroup(db, batchId, paceGroupId);
+  const requestedPage = Math.max(1, Math.floor(input.page ?? 1));
 
-  const [group] = await db
-    .select({ id: paceGroups.id, name: paceGroups.name })
-    .from(paceGroups)
-    .where(eq(paceGroups.id, paceGroupId))
-    .limit(1);
+  const group = await assertActivePaceGroup(db, batchId, paceGroupId);
 
-  if (!group) {
-    throw new PaceMemberAssignmentError(
-      'PACE_GROUP_NOT_FOUND',
-      'Pace group was not found in this batch.',
+  const conditions = [
+    eq(paceGroupMemberships.batchId, batchId),
+    eq(paceGroupMemberships.paceGroupId, paceGroupId),
+    eq(paceGroupMemberships.status, 'active'),
+    inArray(batchMemberships.status, [...activeMemberStatuses]),
+  ];
+  if (search) {
+    const term = `%${search}%`;
+    conditions.push(
+      or(
+        ilike(profiles.firstName, term),
+        ilike(profiles.fatherName, term),
+        ilike(profiles.grandfatherName, term),
+        ilike(user.name, term),
+        ilike(user.email, term),
+      )!,
     );
   }
+  const memberFilter = and(...conditions);
 
-  const [eligibleAdmins, loads, totalRows, unassignedRows] = await Promise.all([
+  const [eligibleAdmins, totalRows, unassignedRows] = await Promise.all([
     getEligibleAdmins(db, paceGroupId),
-    getAdminLoads(db, paceGroupId),
+
     db
       .select({ total: count() })
       .from(paceGroupMemberships)
@@ -481,16 +483,11 @@ export async function getPaceMemberAssignmentWorkspace(
         and(
           eq(batchMemberships.profileId, paceGroupMemberships.profileId),
           eq(batchMemberships.batchId, paceGroupMemberships.batchId),
-          inArray(batchMemberships.status, [...activeMemberStatuses]),
         ),
       )
-      .where(
-        and(
-          eq(paceGroupMemberships.batchId, batchId),
-          eq(paceGroupMemberships.paceGroupId, paceGroupId),
-          eq(paceGroupMemberships.status, 'active'),
-        ),
-      ),
+      .innerJoin(profiles, eq(profiles.id, paceGroupMemberships.profileId))
+      .innerJoin(user, eq(user.id, profiles.authUserId))
+      .where(memberFilter),
     db
       .select({ total: count() })
       .from(paceGroupMemberships)
@@ -520,24 +517,15 @@ export async function getPaceMemberAssignmentWorkspace(
       ),
   ]);
 
-  const conditions = [
-    eq(paceGroupMemberships.batchId, batchId),
-    eq(paceGroupMemberships.paceGroupId, paceGroupId),
-    eq(paceGroupMemberships.status, 'active'),
-    inArray(batchMemberships.status, [...activeMemberStatuses]),
-  ];
-  if (search) {
-    const term = `%${search}%`;
-    conditions.push(
-      or(
-        ilike(profiles.firstName, term),
-        ilike(profiles.fatherName, term),
-        ilike(profiles.grandfatherName, term),
-        ilike(user.name, term),
-        ilike(user.email, term),
-      )!,
-    );
-  }
+  const total = Number(totalRows[0]?.total ?? 0);
+  const totalPages = Math.ceil(total / PACE_MEMBER_ASSIGNMENT_PAGE_SIZE);
+  // CHANGED: clamp the requested page (e.g. ?assignmentPage=99) here.
+  const page = Math.min(requestedPage, Math.max(totalPages, 1));
+
+  const loads = await getAdminLoads(db, paceGroupId, eligibleAdmins);
+  const loadByAdmin = new Map(
+    loads.map((load) => [load.profileId, load.memberCount]),
+  );
 
   const memberRows = await db
     .select({
@@ -568,15 +556,10 @@ export async function getPaceMemberAssignmentWorkspace(
         isNull(paceMemberAssignments.endedAt),
       ),
     )
-    .where(and(...conditions))
+    .where(memberFilter)
     .orderBy(asc(profiles.firstName), asc(profiles.id))
     .limit(PACE_MEMBER_ASSIGNMENT_PAGE_SIZE)
     .offset((page - 1) * PACE_MEMBER_ASSIGNMENT_PAGE_SIZE);
-
-  const total = Number(totalRows[0]?.total ?? 0);
-  const loadByAdmin = new Map(
-    loads.map((load) => [load.profileId, load.memberCount]),
-  );
 
   return {
     group,
@@ -605,7 +588,7 @@ export async function getPaceMemberAssignmentWorkspace(
     page,
     pageSize: PACE_MEMBER_ASSIGNMENT_PAGE_SIZE,
     total,
-    totalPages: Math.ceil(total / PACE_MEMBER_ASSIGNMENT_PAGE_SIZE),
+    totalPages,
     unassignedCount: Number(unassignedRows[0]?.total ?? 0),
   };
 }
@@ -669,6 +652,7 @@ export async function bulkAssignPaceMembersToAdmin(
       );
     }
 
+    const now = new Date();
     for (const profileId of uniqueProfileIds) {
       await replaceMemberOwnership(tx, {
         profileId,
@@ -676,7 +660,7 @@ export async function bulkAssignPaceMembersToAdmin(
         paceAdminProfileId: input.paceAdminProfileId,
         assignedByProfileId,
         source: 'manual',
-        now: new Date(),
+        now,
       });
     }
 
@@ -695,9 +679,6 @@ export async function autoAssignUnassignedPaceMembers(
   return db.transaction(async (tx) => {
     await lockPaceGroupsForMemberOwnership(tx, [input.paceGroupId]);
     await assertActivePaceGroup(tx, input.batchId, input.paceGroupId);
-
-    const admins = await getEligibleAdmins(tx, input.paceGroupId);
-    if (admins.length === 0) return { assignedCount: 0, assignments: [] };
 
     const unassignedRows = await tx
       .select({ profileId: paceGroupMemberships.profileId })
@@ -731,33 +712,20 @@ export async function autoAssignUnassignedPaceMembers(
         asc(paceGroupMemberships.profileId),
       )
       .limit(MAX_PACE_MEMBER_ASSIGNMENT_BATCH_SIZE);
-    const profileIds = unassignedRows.map((row) => row.profileId);
-    const allocations = allocatePaceMembersFairly(
-      profileIds,
-      await getAdminLoads(tx, input.paceGroupId),
-    );
-    if (allocations.length === 0) {
-      return { assignedCount: 0, assignments: [] };
-    }
 
-    const now = new Date();
-    await tx
-      .insert(paceMemberAssignments)
-      .values(
-        allocations.map((allocation) => ({
-          profileId: allocation.profileId,
-          paceGroupId: input.paceGroupId,
-          paceAdminProfileId: allocation.paceAdminProfileId,
-          assignedByProfileId,
-          source: 'automatic' as const,
-          startedAt: now,
-        })),
-      )
-      .returning();
+    const created = await autoAssignMembersInTransaction(tx, {
+      paceGroupId: input.paceGroupId,
+      profileIds: unassignedRows.map((row) => row.profileId),
+      assignedByProfileId,
+      groupAlreadyLocked: true,
+    });
 
     return {
-      assignedCount: allocations.length,
-      assignments: allocations,
+      assignedCount: created.length,
+      assignments: created.map((row) => ({
+        profileId: row.profileId,
+        paceAdminProfileId: row.paceAdminProfileId,
+      })),
     };
   });
 }
@@ -801,27 +769,29 @@ async function computeRebalancePreview(
   );
 
   for (const profileId of profileIds) {
-    const assignment = assignmentByMember.get(profileId);
-    if (!assignment || assignment.source !== 'automatic') {
+    if (!assignmentByMember.has(profileId)) {
       throw new PaceMemberAssignmentError(
-        'ASSIGNMENT_NOT_AUTOMATIC',
-        'Only automatically assigned members can be rebalanced.',
+        'MEMBER_NOT_ASSIGNED',
+        'Only members who already have a Pace Admin can be rebalanced. Use assign or auto-distribute for unassigned members.',
       );
     }
   }
 
-  const currentLoads = await getAdminLoads(executor, input.paceGroupId);
+  const eligibleAdmins = await getEligibleAdmins(executor, input.paceGroupId);
+  const currentLoads = await getAdminLoads(
+    executor,
+    input.paceGroupId,
+    eligibleAdmins,
+  );
   const loadByAdmin = new Map(
     currentLoads.map((load) => [load.profileId, load.memberCount]),
   );
   for (const profileId of profileIds) {
-    const assignment = assignmentByMember.get(profileId);
-    if (assignment) {
-      loadByAdmin.set(
-        assignment.paceAdminProfileId,
-        (loadByAdmin.get(assignment.paceAdminProfileId) ?? 0) - 1,
-      );
-    }
+    const assignment = assignmentByMember.get(profileId)!;
+    loadByAdmin.set(
+      assignment.paceAdminProfileId,
+      (loadByAdmin.get(assignment.paceAdminProfileId) ?? 0) - 1,
+    );
   }
 
   const allocations = allocatePaceMembersFairly(
@@ -837,12 +807,7 @@ async function computeRebalancePreview(
       .paceAdminProfileId,
     toPaceAdminProfileId: allocation.paceAdminProfileId,
   }));
-  const resultingLoads = new Map(
-    [...loadByAdmin.entries()].map(([profileId, memberCount]) => [
-      profileId,
-      memberCount,
-    ]),
-  );
+  const resultingLoads = new Map(loadByAdmin);
   for (const allocation of allocations) {
     resultingLoads.set(
       allocation.paceAdminProfileId,

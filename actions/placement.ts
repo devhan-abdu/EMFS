@@ -3,6 +3,8 @@
 import { revalidatePath } from 'next/cache';
 import {
   AuthzError,
+  requireRole,
+  requireBatchAccess,
   requireBatchAccessForMoveRequest,
   requireBatchAccessForPaceGroup,
   requireSession,
@@ -15,8 +17,11 @@ import {
   approveMoveRequest,
   rejectMoveRequest,
   PlacementError,
+  getBatchRoster,
 } from '@/lib/services/pace-groups/placement';
+import { listPaceGroupsForBatch } from '@/lib/services/pace-groups/pace-group';
 import {
+  autoPlaceMatchedMembersSchema,
   assignMemberPaceGroupSchema,
   moveMemberPaceGroupSchema,
   bulkAssignMembersPaceGroupSchema,
@@ -24,6 +29,88 @@ import {
   approveMoveRequestSchema,
   rejectMoveRequestSchema,
 } from '@/lib/validations/placement';
+
+export async function autoPlaceMatchedMembersAction(rawInput: unknown) {
+  await requireRole(['batch_admin', 'super_admin']);
+
+  const parsed = autoPlaceMatchedMembersSchema.safeParse(rawInput);
+  if (!parsed.success) {
+    return { ok: false as const, errors: parsed.error.flatten() };
+  }
+
+  try {
+    const actor = await requireBatchAccess(parsed.data.batchId);
+    const [roster, groups] = await Promise.all([
+      getBatchRoster({ batchId: parsed.data.batchId }),
+      listPaceGroupsForBatch({
+        batchId: parsed.data.batchId,
+        includeArchived: false,
+      }),
+    ]);
+
+    const unplaced = roster.members.filter(
+      (member) => member.placementStatus === 'unplaced',
+    );
+    const groupedProfileIds = new Map<string, string[]>();
+
+    for (const member of unplaced) {
+      if (!member.pacePreference) continue;
+      const requestedPace = Number(member.pacePreference);
+      if (!Number.isInteger(requestedPace) || requestedPace <= 0) continue;
+
+      const matches = groups.filter(
+        (group) =>
+          requestedPace >= group.minPages && requestedPace <= group.maxPages,
+      );
+      if (matches.length !== 1) continue;
+
+      const target = matches[0];
+      if (!target) continue;
+      const profileIds = groupedProfileIds.get(target.id) ?? [];
+      profileIds.push(member.profileId);
+      groupedProfileIds.set(target.id, profileIds);
+    }
+
+    let placedCount = 0;
+    for (const [targetGroupId, profileIds] of groupedProfileIds) {
+      const result = await bulkAssignMembersToPaceGroup(
+        {
+          batchId: parsed.data.batchId,
+          targetGroupId,
+          profileIds,
+          notes: 'Automatic placement for uniquely matched pace preference',
+        },
+        actor.profile.id,
+      );
+      placedCount += result.processedCount;
+    }
+
+    revalidatePath(`/admin/b/${parsed.data.batchId}`);
+    revalidatePath(`/admin/b/${parsed.data.batchId}/members`);
+
+    return {
+      ok: true as const,
+      data: { placedCount, leftUnplaced: unplaced.length - placedCount },
+    };
+  } catch (error) {
+    if (
+      error instanceof AuthzError ||
+      (error instanceof Error && error.name === 'AuthzError')
+    ) {
+      return {
+        ok: false as const,
+        errors: { formErrors: [error.message], fieldErrors: {} },
+      };
+    }
+    return {
+      ok: false as const,
+      errors: {
+        formErrors: ['Unable to auto-place matched members. Please try again.'],
+        fieldErrors: {},
+      },
+    };
+  }
+}
 
 export async function assignMemberAction(rawInput: unknown) {
   const parsed = assignMemberPaceGroupSchema.safeParse(rawInput);

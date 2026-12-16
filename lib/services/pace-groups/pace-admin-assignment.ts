@@ -1,4 +1,4 @@
-import { and, asc, eq } from 'drizzle-orm';
+import { and, asc, eq, inArray } from 'drizzle-orm';
 import { db } from '@/db';
 import {
   PACE_ADMIN_PROFILE_GROUP_UNIQUE,
@@ -74,18 +74,21 @@ export async function assignPaceAdmin(
 ): Promise<PaceAdminAssignmentRow> {
   const { profileId, paceGroupId, notes } = input;
 
-  const [group] = await db
-    .select({ id: paceGroups.id })
-    .from(paceGroups)
-    .where(eq(paceGroups.id, paceGroupId))
-    .limit(1);
-
-  if (!group) {
-    throw new PaceAdminError('PACE_GROUP_NOT_FOUND', 'Pace group not found.');
-  }
-
   try {
     return await db.transaction(async (tx) => {
+      const [group] = await tx
+        .select({ id: paceGroups.id })
+        .from(paceGroups)
+        .where(eq(paceGroups.id, paceGroupId))
+        .limit(1);
+
+      if (!group) {
+        throw new PaceAdminError(
+          'PACE_GROUP_NOT_FOUND',
+          'Pace group not found.',
+        );
+      }
+
       await lockPaceGroupsForMemberOwnership(tx, [paceGroupId]);
 
       const [targetProfile] = await tx
@@ -126,6 +129,7 @@ export async function assignPaceAdmin(
         })
         .returning(ASSIGNMENT_RETURNING);
 
+      // CHANGED: removed the debug console.log.
       return created;
     });
   } catch (error) {
@@ -193,6 +197,43 @@ export async function removePaceAdminAssignment(
   });
 }
 
+function toDetailRow(row: {
+  id: string;
+  notes: string | null;
+  createdAt: Date;
+  profileId: string;
+  firstName: string | null;
+  fatherName: string | null;
+  grandfatherName: string | null;
+  email: string;
+}): PaceAdminAssignmentDetailRow {
+  return {
+    id: row.id,
+    notes: row.notes,
+    createdAt: row.createdAt,
+    profile: {
+      id: row.profileId,
+      fullName:
+        [row.firstName, row.fatherName, row.grandfatherName]
+          .filter(Boolean)
+          .join(' ') || null,
+      email: row.email,
+    },
+  };
+}
+
+const DETAIL_SELECT = {
+  id: paceAdminAssignments.id,
+  paceGroupId: paceAdminAssignments.paceGroupId,
+  notes: paceAdminAssignments.notes,
+  createdAt: paceAdminAssignments.createdAt,
+  profileId: profiles.id,
+  firstName: profiles.firstName,
+  fatherName: profiles.fatherName,
+  grandfatherName: profiles.grandfatherName,
+  email: user.email,
+};
+
 export async function listPaceAdminAssignments(
   input: ListPaceAdminAssignmentsInput,
 ): Promise<PaceAdminAssignmentDetailRow[]> {
@@ -209,30 +250,33 @@ export async function listPaceAdminAssignments(
   }
 
   const rows = await db
-    .select({
-      id: paceAdminAssignments.id,
-      notes: paceAdminAssignments.notes,
-      createdAt: paceAdminAssignments.createdAt,
-      profileId: profiles.id,
-      firstName: profiles.firstName,
-      fatherName: profiles.fatherName,
-      email: user.email,
-    })
+    .select(DETAIL_SELECT)
     .from(paceAdminAssignments)
     .innerJoin(profiles, eq(paceAdminAssignments.profileId, profiles.id))
     .innerJoin(user, eq(profiles.authUserId, user.id))
     .where(eq(paceAdminAssignments.paceGroupId, paceGroupId))
     .orderBy(asc(paceAdminAssignments.createdAt));
 
-  return rows.map((row) => ({
-    id: row.id,
-    notes: row.notes,
-    createdAt: row.createdAt,
-    profile: {
-      id: row.profileId,
-      fullName:
-        [row.firstName, row.fatherName].filter(Boolean).join(' ') || null,
-      email: row.email,
-    },
-  }));
+  return rows.map(toDetailRow);
+}
+
+export async function listPaceAdminAssignmentsForGroups(
+  paceGroupIds: string[],
+): Promise<Record<string, PaceAdminAssignmentDetailRow[]>> {
+  const result: Record<string, PaceAdminAssignmentDetailRow[]> = {};
+  for (const id of paceGroupIds) result[id] = [];
+  if (paceGroupIds.length === 0) return result;
+
+  const rows = await db
+    .select(DETAIL_SELECT)
+    .from(paceAdminAssignments)
+    .innerJoin(profiles, eq(paceAdminAssignments.profileId, profiles.id))
+    .innerJoin(user, eq(profiles.authUserId, user.id))
+    .where(inArray(paceAdminAssignments.paceGroupId, paceGroupIds))
+    .orderBy(asc(paceAdminAssignments.createdAt));
+
+  for (const row of rows) {
+    result[row.paceGroupId]?.push(toDetailRow(row));
+  }
+  return result;
 }
