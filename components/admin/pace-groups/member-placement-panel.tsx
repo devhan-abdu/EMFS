@@ -95,10 +95,6 @@ async function MemberPlacementRosterLoader({
   );
 }
 
-/**
- * Server composition for the Members & placements tab:
- * streaming secondary panels + URL-filtered roster island.
- */
 export function MemberPlacementPanel({
   batchId,
   batchName,
