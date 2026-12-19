@@ -15,7 +15,6 @@ vi.mock('../lib/services/catalog/cloudinary', () => ({
 
 type InsertPayload = {
   title?: string;
-  language?: string;
   author?: string | null;
   coverUrl?: string | null;
   catalogSlotId?: string;
@@ -78,7 +77,6 @@ describe('createBookWithCover', () => {
               {
                 id: 'book-1',
                 title: data.title ?? 'The Example Book',
-                language: data.language ?? 'en',
                 author: data.author ?? null,
                 coverUrl: data.coverUrl ?? null,
                 ...data,
@@ -106,7 +104,6 @@ describe('createBookWithCover', () => {
     await expect(
       createBookWithCover({
         title: 'Blocked Book',
-        language: 'en',
         pageCount: 100,
       }),
     ).rejects.toMatchObject({ code, message });
@@ -127,7 +124,6 @@ describe('createBookWithCover', () => {
 
     const result = await createBookWithCover({
       title: 'The Example Book',
-      language: 'en',
       author: 'Jane Author',
       pageCount: 250,
       cover: {
@@ -144,7 +140,6 @@ describe('createBookWithCover', () => {
     expect(insertValuesMock).toHaveBeenCalledWith(
       expect.objectContaining({
         title: 'The Example Book',
-        language: 'en',
         catalogSlotId: 'slot-4',
       }),
     );
@@ -159,7 +154,6 @@ describe('createBookWithCover', () => {
 
     const result = await createBookWithCover({
       title: 'Google Book',
-      language: 'en',
       pageCount: 200,
       coverUrl: googleCover,
     });
@@ -174,16 +168,17 @@ describe('createBookWithCover', () => {
   });
 
   it('deletes the uploaded Cloudinary asset when book creation fails after upload', async () => {
-    selectMock.mockImplementation(() => ({
-      from: vi.fn(() => {
-        const rows: Array<Record<string, unknown>> = [];
-        return Object.assign(Promise.resolve(rows), {
+    selectMock
+      .mockImplementationOnce(() => ({
+        from: vi.fn(async () => [{ maxOrder: 3 }]),
+      }))
+      .mockImplementationOnce(() => ({
+        from: vi.fn(() => ({
           where: vi.fn(() => ({
-            limit: vi.fn(async () => rows),
+            limit: vi.fn(async () => []),
           })),
-        });
-      }),
-    }));
+        })),
+      }));
 
     insertValuesMock
       .mockImplementationOnce(() => ({
@@ -207,7 +202,6 @@ describe('createBookWithCover', () => {
     await expect(
       createBookWithCover({
         title: 'Bad Book',
-        language: 'en',
         pageCount: 100,
         cover: {
           body: new Uint8Array(validPng),

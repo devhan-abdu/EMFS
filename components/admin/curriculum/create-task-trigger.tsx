@@ -75,27 +75,29 @@ export function CreateTaskTrigger({
       {/* Mobile Bottom Sheet Drawer */}
       <div className="md:hidden">
         <Drawer open={isOpen} onOpenChange={setIsOpen}>
-          <DrawerContent className="max-h-[90vh] p-4">
-            <DrawerHeader className="p-0 pb-4">
+          <DrawerContent className="flex max-h-[90dvh] flex-col p-4">
+            <DrawerHeader className="shrink-0 p-0 pb-4">
               <DrawerTitle className="text-base font-semibold">
                 {title}
               </DrawerTitle>
             </DrawerHeader>
-            {renderEditor ? (
-              renderEditor(() => setIsOpen(false))
-            ) : onSave ? (
-              <TaskStepEditor
-                initialContent={initialContent}
-                imageUrl={imageUrl}
-                allowImageChange={allowImageChange}
-                saving={saving}
-                onSave={async (content, imageFile) => {
-                  const saved = await onSave(content, imageFile);
-                  if (saved !== false) setIsOpen(false);
-                }}
-                onCancel={() => setIsOpen(false)}
-              />
-            ) : null}
+            <div className="min-h-0 flex-1 overflow-y-auto">
+              {renderEditor ? (
+                renderEditor(() => setIsOpen(false))
+              ) : onSave ? (
+                <TaskStepEditor
+                  initialContent={initialContent}
+                  imageUrl={imageUrl}
+                  allowImageChange={allowImageChange}
+                  saving={saving}
+                  onSave={async (content, imageFile) => {
+                    const saved = await onSave(content, imageFile);
+                    if (saved !== false) setIsOpen(false);
+                  }}
+                  onCancel={() => setIsOpen(false)}
+                />
+              ) : null}
+            </div>
           </DrawerContent>
         </Drawer>
       </div>

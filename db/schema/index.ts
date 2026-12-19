@@ -17,6 +17,7 @@ export * from './handoff-records';
 export * from './membership-audit-logs';
 export * from './catalog-slots';
 export * from './books';
+export * from './book-reflections';
 export * from './daily-progress';
 export * from './pace-group-move-requests';
 export * from './edition-page-anchors';

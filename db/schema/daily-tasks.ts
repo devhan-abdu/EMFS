@@ -37,6 +37,7 @@ export const batchDailyTasks = pgTable(
     scheduledDate: date('scheduled_date').notNull(),
     batchDayNumber: integer('batch_day_number').notNull(),
     localCaptionOverride: text('local_caption_override'),
+    localImageOverride: text('local_image_override'),
     publicationStatus: taskPublicationStatusEnum('publication_status')
       .notNull()
       .default('draft'),

@@ -1,9 +1,8 @@
-import { and, eq } from 'drizzle-orm';
+import { eq } from 'drizzle-orm';
 import { db } from '@/db';
 import {
   batchDailyTasks,
   books,
-  curriculumStepEditions,
   curriculumSteps,
   paceGroups,
 } from '@/db/schema';
@@ -11,10 +10,9 @@ import {
 export async function createAndPublishPioneerTask(params: {
   paceGroupId: string;
   stepNumber: number;
-  caption: string;
+  content: string;
   startPage: number;
   endPage: number;
-  captionAm?: string;
   imageUrl?: string;
   batchDayNumber: number;
   scheduledDate: string;
@@ -33,12 +31,9 @@ export async function createAndPublishPioneerTask(params: {
     if (!group) throw new Error('Group not found');
 
     const book = await tx.query.books.findFirst({
-      where: and(
-        eq(books.catalogSlotId, group.activeCatalogSlotId),
-        eq(books.language, 'en'),
-      ),
+      where: eq(books.catalogSlotId, group.activeCatalogSlotId),
     });
-    if (!book) throw new Error('Active English edition not found');
+    if (!book) throw new Error('Active catalog book not found');
 
     const pageSpan = params.endPage - params.startPage + 1;
     const isFinalPartialRange = params.endPage === book.pageCount;
@@ -58,21 +53,11 @@ export async function createAndPublishPioneerTask(params: {
         catalogSlotId: group.activeCatalogSlotId,
         paceSize: group.maxPages,
         stepNumber: params.stepNumber,
-        imageUrl: params.imageUrl ?? null,
-        sourceBatchId: group.batchId,
-      })
-      .returning();
-
-    const [savedEdition] = await tx
-      .insert(curriculumStepEditions)
-      .values({
-        curriculumStepId: savedStep.id,
-        catalogSlotId: group.activeCatalogSlotId,
-        bookId: book.id,
         startPage: params.startPage,
         endPage: params.endPage,
-        caption: params.caption,
-        chapterLabel: params.captionAm ?? null,
+        content: params.content,
+        imageUrl: params.imageUrl ?? null,
+        sourceBatchId: group.batchId,
       })
       .returning();
 
@@ -88,6 +73,6 @@ export async function createAndPublishPioneerTask(params: {
       })
       .returning();
 
-    return { savedStep, savedEdition, publishedPost };
+    return { savedStep, publishedPost };
   });
 }

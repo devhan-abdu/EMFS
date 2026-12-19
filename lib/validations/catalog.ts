@@ -17,17 +17,8 @@ export function zodErrorToFieldErrors(error: z.ZodError): FieldError[] {
   }));
 }
 
-const bookLanguageSchema = z.preprocess(
-  (value) =>
-    value === '' || value === null || value === undefined ? 'en' : value,
-  z.enum(['en', 'am'], {
-    message: 'language must be en or am',
-  }),
-);
-
 export const createBookSchema = z.object({
   title: z.string().min(1),
-  language: bookLanguageSchema,
   author: z.string().optional(),
   summary: z.preprocess(
     (value) => (value === '' || value === null ? undefined : value),
@@ -41,7 +32,6 @@ export const createBookSchema = z.object({
     (value) => (value === '' || value === null ? undefined : value),
     z.string().url('coverUrl must be a valid URL').optional(),
   ),
-  pairedBookId: z.string().uuid().optional(),
 });
 
 export type CreateBookInput = z.infer<typeof createBookSchema>;
@@ -71,40 +61,6 @@ export const deleteBookSchema = z.object({
 });
 
 export type DeleteBookInput = z.infer<typeof deleteBookSchema>;
-
-export const addPairedEditionSchema = z.object({
-  pairedBookId: z.string().uuid('pairedBookId must be a valid UUID'),
-  title: z.string().min(1, 'Title is required'),
-  language: bookLanguageSchema,
-  author: z.string().optional(),
-  summary: z.preprocess(
-    (value) => (value === '' || value === null ? undefined : value),
-    z.string().max(4000).optional(),
-  ),
-  pageCount: z.coerce
-    .number()
-    .int('pageCount must be a whole number')
-    .positive('pageCount must be at least 1'),
-  coverUrl: z.preprocess(
-    (value) => (value === '' || value === null ? undefined : value),
-    z.string().url('coverUrl must be a valid URL').optional(),
-  ),
-  /** Explicit edit mode — update this edition instead of inserting. */
-  editionId: z.string().uuid().optional(),
-  /** Conflict overwrite (#5) — same update path as editionId. */
-  overrideEditionId: z.string().uuid().optional(),
-});
-
-export type AddPairedEditionInput = z.infer<typeof addPairedEditionSchema>;
-
-export type AddPairedEditionWithCoverInput = z.input<
-  typeof addPairedEditionSchema
-> & {
-  cover?: {
-    body: Uint8Array;
-    declaredType?: string;
-  };
-};
 
 export const reorderSlotsSchema = z.object({
   fromSlot: z.coerce

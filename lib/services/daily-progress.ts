@@ -6,7 +6,6 @@ import {
   paceGroupMemberships,
   paceGroups,
   batchDailyTasks,
-  curriculumStepEditions,
   curriculumSteps,
   books,
   dailyProgress,
@@ -189,6 +188,8 @@ export type ProgressValidationContext = {
     id: string;
     bookId: string;
     dayNumber: number;
+    startPage: number;
+    endPage: number;
     content: string;
     createdAt: Date;
     updatedAt: Date;
@@ -248,7 +249,7 @@ export async function validateDailyProgressEligibility(
     executor,
   );
 
-  // 3. Resolve the scheduled task, its edition-specific curriculum step, and book
+  // 3. Resolve the scheduled task, its curriculum step, and book
   const dailyTask = await executor.query.batchDailyTasks.findFirst({
     where: eq(batchDailyTasks.id, taskId),
   });
@@ -286,10 +287,7 @@ export async function validateDailyProgressEligibility(
   }
 
   const book = await executor.query.books.findFirst({
-    where: and(
-      eq(books.catalogSlotId, paceGroup.activeCatalogSlotId),
-      eq(books.language, 'en'),
-    ),
+    where: eq(books.catalogSlotId, paceGroup.activeCatalogSlotId),
   });
 
   if (!book) {
@@ -299,20 +297,13 @@ export async function validateDailyProgressEligibility(
     );
   }
 
-  const stepEdition = await executor.query.curriculumStepEditions.findFirst({
-    where: and(
-      eq(curriculumStepEditions.curriculumStepId, curriculumStep.id),
-      eq(curriculumStepEditions.bookId, book.id),
-    ),
-  });
-
   if (
     curriculumStep.catalogSlotId !== book.catalogSlotId ||
     curriculumStep.paceSize !== paceGroup.maxPages
   ) {
     throw new DailyProgressError(
       'TASK_GROUP_MISMATCH',
-      'This task does not match the pace group edition and pace size.',
+      'This task does not match the pace group book and pace size.',
     );
   }
 
@@ -320,7 +311,9 @@ export async function validateDailyProgressEligibility(
     id: dailyTask.id,
     bookId: book.id,
     dayNumber: dailyTask.batchDayNumber,
-    content: dailyTask.localCaptionOverride ?? stepEdition?.caption ?? '',
+    startPage: curriculumStep.startPage,
+    endPage: curriculumStep.endPage,
+    content: dailyTask.localCaptionOverride ?? curriculumStep.content,
     createdAt: dailyTask.createdAt,
     updatedAt: dailyTask.updatedAt,
   };

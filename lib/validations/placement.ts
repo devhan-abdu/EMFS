@@ -57,6 +57,13 @@ export type BulkAssignMembersPaceGroupInput = z.infer<
   typeof bulkAssignMembersPaceGroupSchema
 >;
 
+export const autoPlaceMatchedMembersSchema = z.object({
+  batchId: z.string().uuid('Invalid batch ID'),
+});
+export type AutoPlaceMatchedMembersInput = z.infer<
+  typeof autoPlaceMatchedMembersSchema
+>;
+
 export const createMoveRequestSchema = z.object({
   batchId: z.string().uuid('Invalid batch ID'),
   profileId: z.string().uuid('Invalid profile ID'),

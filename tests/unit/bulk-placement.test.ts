@@ -82,50 +82,59 @@ function createMockBulkTx(options: {
 
   let selectCallCount = 0;
 
-  const selectMock = vi.fn().mockImplementation(() => ({
-    from: vi.fn().mockImplementation(() => ({
-      where: vi.fn().mockImplementation(() => {
-        selectCallCount++;
-        // 1. Batch check
-        if (selectCallCount === 1) {
-          return {
-            limit: vi
-              .fn()
-              .mockResolvedValue(
-                batchExists ? [{ id: MOCK_BATCH_ID, name: 'Batch 1' }] : [],
+  const selectMock = vi.fn().mockImplementation(() => {
+    const joinedChain = {
+      innerJoin: vi.fn(() => joinedChain),
+      where: vi.fn(() => ({
+        orderBy: vi.fn().mockResolvedValue([]),
+      })),
+    };
+    return {
+      from: vi.fn().mockImplementation(() => ({
+        innerJoin: vi.fn(() => joinedChain),
+        where: vi.fn().mockImplementation(() => {
+          selectCallCount++;
+          // 1. Batch check
+          if (selectCallCount === 1) {
+            return {
+              limit: vi
+                .fn()
+                .mockResolvedValue(
+                  batchExists ? [{ id: MOCK_BATCH_ID, name: 'Batch 1' }] : [],
+                ),
+            };
+          }
+          // 2. Target group check
+          if (selectCallCount === 2) {
+            return {
+              limit: vi.fn().mockResolvedValue(
+                targetGroupExists
+                  ? [
+                      {
+                        id: MOCK_TARGET_GROUP_ID,
+                        batchId: targetGroupBatchId,
+                        archived: targetGroupArchived,
+                      },
+                    ]
+                  : [],
               ),
-          };
-        }
-        // 2. Target group check
-        if (selectCallCount === 2) {
-          return {
-            limit: vi.fn().mockResolvedValue(
-              targetGroupExists
-                ? [
-                    {
-                      id: MOCK_TARGET_GROUP_ID,
-                      batchId: targetGroupBatchId,
-                      archived: targetGroupArchived,
-                    },
-                  ]
-                : [],
-            ),
-          };
-        }
-        // 3. Batch memberships check
-        if (selectCallCount === 3) {
-          return Promise.resolve(
-            enrolledProfileIds.map((profileId) => ({ profileId })),
-          );
-        }
-        // 4. Existing active pace group memberships
-        if (selectCallCount === 4) {
-          return Promise.resolve(existingActiveMemberships);
-        }
-        return Promise.resolve([]);
-      }),
-    })),
-  }));
+            };
+          }
+          // 3. Batch memberships check
+          if (selectCallCount === 3) {
+            return Promise.resolve(
+              enrolledProfileIds.map((profileId) => ({ profileId })),
+            );
+          }
+          // 4. Existing active pace group memberships
+          if (selectCallCount === 4) {
+            return Promise.resolve(existingActiveMemberships);
+          }
+          return Promise.resolve([]);
+        }),
+      })),
+    };
+  });
 
   const updateMock = vi.fn().mockImplementation(() => ({
     set: vi.fn().mockImplementation(() => ({
@@ -212,8 +221,8 @@ describe('Bulk Member Placement Operations', () => {
     expect(result.results[1].fromPaceGroupId).toBeNull();
     expect(result.results[1].toPaceGroupId).toBe(MOCK_TARGET_GROUP_ID);
 
-    // No updates to close old groups since none were placed
-    expect(tx.update).not.toHaveBeenCalled();
+    // The target group is locked before allocating owners.
+    expect(tx.update).toHaveBeenCalledTimes(1);
     // 2 inserts: memberships and audits
     expect(tx.insert).toHaveBeenCalledTimes(2);
   });
@@ -257,7 +266,7 @@ describe('Bulk Member Placement Operations', () => {
     expect(item2?.previousMembershipId).toBe('pgm-old-2');
 
     // Closed old membership for Profile 2
-    expect(tx.update).toHaveBeenCalledTimes(1);
+    expect(tx.update).toHaveBeenCalledTimes(4);
     expect(tx.insert).toHaveBeenCalledTimes(2);
   });
 
@@ -436,7 +445,7 @@ describe('Bulk Member Placement Operations', () => {
       tx as never,
     );
 
-    expect(tx.update).toHaveBeenCalledTimes(1);
+    expect(tx.update).toHaveBeenCalledTimes(4);
     const insertedMemberships = tx.getInsertedMemberships() as Array<{
       profileId: string;
       batchId: string;

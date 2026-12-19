@@ -12,6 +12,7 @@ import {
   type TaskStepItem,
 } from '@/components/admin/curriculum/task-step-list';
 import { PaceTaskStepActionForm } from '@/components/admin/curriculum/pace-task-step-action-form';
+import { PaceTaskDeliveryActionForm } from '@/components/admin/curriculum/pace-task-delivery-action-form';
 import type { TaskRoadmapGroup } from '@/lib/services/curriculum/task-roadmap';
 
 function formatTaskDate(date: string) {
@@ -44,7 +45,7 @@ export function CurriculumTaskRoadmap({
       <Card className="border-dashed bg-muted/30">
         <CardContent className="flex flex-col items-center justify-center p-8 text-center">
           <p className="text-sm font-medium">
-            No task schedule is available for this pace group.
+            No task information is available for this pace group.
           </p>
         </CardContent>
       </Card>
@@ -62,6 +63,7 @@ export function CurriculumTaskRoadmap({
       content: step.content,
       imageUrl: step.imageUrl,
       isBankStep: true,
+      bankStatus: 'bank',
     });
   });
 
@@ -81,6 +83,10 @@ export function CurriculumTaskRoadmap({
       publicationStatus: task.publicationStatus,
       deliveryStatus: task.deliveryStatus,
       isBankStep: false,
+      bankStatus:
+        task.localCaptionOverride || task.localImageOverride
+          ? 'local_override'
+          : 'bank',
     });
   });
 
@@ -92,6 +98,11 @@ export function CurriculumTaskRoadmap({
   const todayTaskBankStep = todayTask
     ? group.bankSteps.find((step) => step.id === todayTask.curriculumStepId)
     : undefined;
+  const totalSteps = Math.max(
+    0,
+    ...group.bankSteps.map((step) => step.stepNumber),
+    ...group.tasks.map((task) => task.stepNumber),
+  );
   const canEditTodayTask =
     todayTask &&
     todayTask.publicationStatus !== 'published' &&
@@ -106,15 +117,25 @@ export function CurriculumTaskRoadmap({
           <h2 className="text-base font-semibold text-foreground">
             Today’s task
           </h2>
-          <p className="text-sm text-muted-foreground">
-            {formatTaskDate(today)}
-          </p>
+          <div className="flex flex-wrap items-center gap-4">
+            <p className="text-sm text-muted-foreground">
+              {formatTaskDate(today)}
+            </p>
+          </div>
         </div>
 
         <div>
           <h3 className="text-lg font-semibold text-foreground">
             {group.bookTitle}
           </h3>
+          <p className="mt-2 text-sm text-muted-foreground">
+            {group.pageCount === null
+              ? 'Page count unavailable'
+              : `${group.pageCount} pages`}
+            {' · '}Pace {group.minPages}–{group.maxPages}
+            {' · '}
+            {totalSteps} task {totalSteps === 1 ? 'step' : 'steps'}
+          </p>
           <p className="mt-2 text-sm text-foreground">
             Step {todayTask?.stepNumber ?? nextTask.stepNumber}
           </p>
@@ -126,9 +147,11 @@ export function CurriculumTaskRoadmap({
             {todayTask
               ? todayTask.publicationStatus === 'published'
                 ? 'Published'
-                : todayTask.deliveryStatus === 'pending'
-                  ? 'Scheduled for delivery'
-                  : 'Prepared for today'
+                : todayTask.deliveryStatus === 'sending'
+                  ? 'Publishing to Telegram'
+                  : todayTask.deliveryStatus === 'pending'
+                    ? 'Ready to publish'
+                    : 'Prepared for today'
               : nextTask.bankStep
                 ? 'Bank task ready · Not prepared for today'
                 : 'No bank task · Create today’s task'}
@@ -159,13 +182,23 @@ export function CurriculumTaskRoadmap({
                 onCancel={() => setEditingTodayTaskId(null)}
               />
             ) : (
-              <Button
-                type="button"
-                size="sm"
-                onClick={() => setEditingTodayTaskId(todayTask.taskId)}
-              >
-                Edit today’s task
-              </Button>
+              <div className="flex flex-wrap gap-2">
+                <Button
+                  type="button"
+                  size="sm"
+                  onClick={() => setEditingTodayTaskId(todayTask.taskId)}
+                >
+                  Edit today’s task
+                </Button>
+                {todayTask.publicationStatus !== 'published' ? (
+                  <PaceTaskDeliveryActionForm
+                    batchId={batchId}
+                    paceGroupId={group.id}
+                    taskId={todayTask.taskId}
+                    status={todayTask.deliveryStatus}
+                  />
+                ) : null}
+              </div>
             )
           ) : (
             <Button asChild size="sm" variant="outline">
@@ -184,7 +217,6 @@ export function CurriculumTaskRoadmap({
                   paceGroupId: group.id,
                   curriculumStepId: nextTask.bankStep?.id ?? '',
                   scheduledDate: today,
-                  intent: 'schedule',
                 }}
                 initialContent={nextTask.bankStep?.content ?? ''}
                 imageUrl={nextTask.bankStep?.imageUrl}

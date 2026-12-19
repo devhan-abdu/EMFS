@@ -22,6 +22,11 @@ export const curriculumSteps = pgTable(
     paceSize: integer('pace_size').notNull(),
     stepNumber: integer('step_number').notNull(),
     version: integer('version').notNull().default(1),
+    startPage: integer('start_page').notNull(),
+    endPage: integer('end_page').notNull(),
+    amharicStartPage: integer('amharic_start_page'),
+    amharicEndPage: integer('amharic_end_page'),
+    content: text('content').notNull(),
     imageUrl: text('image_url'),
     createdBy: uuid('created_by').references(() => profiles.id, {
       onDelete: 'set null',
@@ -40,11 +45,25 @@ export const curriculumSteps = pgTable(
       table.stepNumber,
       table.version,
     ),
-    check(
-      'curriculum_steps_pace_size_check',
-      sql`${table.paceSize} IN (5, 10, 20, 40)`,
-    ),
+    check('curriculum_steps_pace_size_check', sql`${table.paceSize} > 0`),
     check('curriculum_steps_version_check', sql`${table.version} > 0`),
     check('curriculum_steps_step_number_check', sql`${table.stepNumber} > 0`),
+    check('curriculum_steps_start_page_check', sql`${table.startPage} > 0`),
+    check(
+      'curriculum_steps_page_range_check',
+      sql`${table.endPage} >= ${table.startPage}`,
+    ),
+    check(
+      'curriculum_steps_amharic_page_bounds_pair_check',
+      sql`(${table.amharicStartPage} IS NULL) = (${table.amharicEndPage} IS NULL)`,
+    ),
+    check(
+      'curriculum_steps_amharic_start_page_check',
+      sql`${table.amharicStartPage} IS NULL OR ${table.amharicStartPage} > 0`,
+    ),
+    check(
+      'curriculum_steps_amharic_page_range_check',
+      sql`${table.amharicStartPage} IS NULL OR ${table.amharicEndPage} >= ${table.amharicStartPage}`,
+    ),
   ],
 );

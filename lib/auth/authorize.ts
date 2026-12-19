@@ -14,6 +14,8 @@ import { and, eq, inArray } from 'drizzle-orm';
 
 export type Role = 'super_admin' | 'batch_admin' | 'pace_admin' | 'member';
 
+export const ADMIN_ROLES: Role[] = ['batch_admin', 'pace_admin', 'super_admin'];
+
 export class AuthzError extends Error {
   code: 'UNAUTHENTICATED' | 'FORBIDDEN';
   constructor(code: 'UNAUTHENTICATED' | 'FORBIDDEN', message: string) {

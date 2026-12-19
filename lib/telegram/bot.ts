@@ -4,6 +4,7 @@ import { registerChatEventHandlers } from './handlers/chat-events';
 import { registerChatJoinRequestHandler } from './handlers/chat-join-request';
 import { registerStartHandler } from './handlers/start';
 import { registerTopicHandler } from './handlers/register-topic';
+import { registerTaskCompletionHandler } from './handlers/task-completion';
 
 /**
  * Builds the bot. Pure construction, no side effects at import time, so it is
@@ -23,6 +24,7 @@ export function createBot(token: string): Bot {
   registerChatEventHandlers(bot);
   registerChatJoinRequestHandler(bot);
   registerTopicHandler(bot);
+  registerTaskCompletionHandler(bot);
 
   bot.catch((err) => {
     console.error(
