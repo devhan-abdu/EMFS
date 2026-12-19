@@ -115,6 +115,32 @@ group pages.
 - Page loads in under 2 seconds
 - The member activity must be shown to assigned admin
 
+### FR-1a: Pace-group start books and shared task delivery
+
+**Description.** Every pace group starts with catalog slot 1. Its current book
+advances independently as reading progresses. Pace admins manage their group's
+roadmap with shared curriculum steps, save drafts, publish one prepared task
+directly to the mapped Telegram forum topic, and create new bank versions
+without changing tasks already using an earlier version.
+
+**Acceptance criteria**
+
+- The batch dashboard and Pace Groups page show each group's fixed starting
+  book separately from its current book.
+- Existing groups record slot 1 as their starting book without changing their
+  current book, tasks, or member completion history.
+- The batch workspace links to pace-group setup but does not show task counts
+  or task-editing controls. Task authoring and delivery are available to
+  assigned pace admins and super admins in the pace-group workspace.
+- The Pace Admin explicitly publishes one prepared task at a time to the
+  selected pace group's mapped Telegram topic; saving or editing a task does
+  not send it.
+- The task is marked published only after Telegram accepts the send. Failed
+  delivery remains visible and can be retried.
+- The Telegram post includes a Done button. A linked active member's callback
+  records completion through the same per-member daily-progress service used
+  by the website, and is restricted to that task's mapped topic.
+
 ### FR-2: Reflections & weekly attendance post
 
 **Description.** Members write personal reflections on Profile; post to their

@@ -71,6 +71,12 @@ import {
   rejectMoveRequestAction,
   createMoveRequestAction,
 } from '@/actions/placement';
+import {
+  paceGroupMemberships,
+  paceGroups,
+  paceMemberAssignments,
+} from '@/db/schema';
+import { attachEmptyPaceAdminEligibilityQuery } from './pace-member-assignment-test-utils';
 
 const BATCH_A_ID = 'a0000000-0000-4000-8000-000000000001';
 const BATCH_B_ID = 'b0000000-0000-4000-8000-000000000002';
@@ -549,6 +555,7 @@ describe('Member Placement Security, Concurrency & Invariant Suite (20 Scenarios
       update: updateSpy,
       insert: insertSpy,
     };
+    attachEmptyPaceAdminEligibilityQuery(mockTx);
 
     await moveMemberToPaceGroup(
       {
@@ -562,7 +569,7 @@ describe('Member Placement Security, Concurrency & Invariant Suite (20 Scenarios
     );
 
     // Old membership closed before new inserted
-    expect(updateSpy).toHaveBeenCalledTimes(1);
+    expect(updateSpy).toHaveBeenCalledTimes(4);
     expect(insertSpy).toHaveBeenCalledTimes(2); // new membership + audit
   });
 
@@ -602,6 +609,7 @@ describe('Member Placement Security, Concurrency & Invariant Suite (20 Scenarios
         })),
       })),
     };
+    attachEmptyPaceAdminEligibilityQuery(mockTx);
 
     const result = await assignMemberToPaceGroup(
       {
@@ -680,6 +688,7 @@ describe('Member Placement Security, Concurrency & Invariant Suite (20 Scenarios
       })),
       delete: deleteSpy,
     };
+    attachEmptyPaceAdminEligibilityQuery(mockTx);
 
     await moveMemberToPaceGroup(
       {
@@ -719,7 +728,15 @@ describe('Member Placement Security, Concurrency & Invariant Suite (20 Scenarios
         })),
       })),
       update: vi.fn().mockImplementation((table) => {
-        updatedTables.push('paceGroupMemberships');
+        updatedTables.push(
+          table === paceGroups
+            ? 'paceGroups'
+            : table === paceMemberAssignments
+              ? 'paceMemberAssignments'
+              : table === paceGroupMemberships
+                ? 'paceGroupMemberships'
+                : 'unexpectedTable',
+        );
         return {
           set: vi.fn().mockImplementation(() => ({
             where: vi.fn().mockResolvedValue([]),
@@ -732,6 +749,7 @@ describe('Member Placement Security, Concurrency & Invariant Suite (20 Scenarios
         })),
       })),
     };
+    attachEmptyPaceAdminEligibilityQuery(mockTx);
 
     await moveMemberToPaceGroup(
       {
@@ -744,8 +762,12 @@ describe('Member Placement Security, Concurrency & Invariant Suite (20 Scenarios
       mockTx as never,
     );
 
-    // Only paceGroupMemberships was updated; batch_memberships was never touched
-    expect(updatedTables).toEqual(['paceGroupMemberships']);
+    expect(updatedTables).toEqual([
+      'paceGroups',
+      'paceGroups',
+      'paceGroupMemberships',
+      'paceMemberAssignments',
+    ]);
   });
 
   // Scenario 20: Cross-batch data leakage prevention
@@ -784,6 +806,8 @@ describe('Member Placement Security, Concurrency & Invariant Suite (20 Scenarios
     const history = await getBatchMoveHistory(
       {
         batchId: BATCH_A_ID,
+        page: 1,
+        limit: 20,
       },
       mockExecutor as never,
     );

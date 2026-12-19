@@ -140,7 +140,7 @@ describe('Daily Progress - Secure Actor Resolution & Invariant Enforcement', () 
       name: 'Group A',
       minPages: 10,
       maxPages: 10,
-      activeBookId: validBookId,
+      activeCatalogSlotId: 'slot-1',
     });
     mockFindFirstScheduledTask.mockResolvedValue({
       id: validTaskId,
@@ -153,17 +153,16 @@ describe('Daily Progress - Secure Actor Resolution & Invariant Enforcement', () 
     });
     mockFindFirstCurriculumStep.mockResolvedValue({
       id: 'step-1',
-      slotNumber: 1,
+      catalogSlotId: 'slot-1',
       paceSize: 10,
       stepNumber: 1,
       version: 1,
-      caption: 'Read chapter 1',
+      content: 'Read chapter 1',
     });
     mockFindFirstBook.mockResolvedValue({
       id: validBookId,
+      catalogSlotId: 'slot-1',
       title: 'The Hobbit',
-      language: 'en',
-      sequenceOrder: 1,
     });
     mockFindManyOffsets.mockResolvedValue([]);
   }

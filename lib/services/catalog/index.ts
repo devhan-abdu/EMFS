@@ -1,15 +1,12 @@
 export {
   createBookWithCover,
   updateBookWithCover,
-  addPairedEditionWithCover,
   cleanupOrphanedUpload,
   type CreateBookWithCoverResult,
   type UpdateBookResult,
-  type AddPairedEditionResult,
 } from '@/lib/services/catalog/create-book';
 
 export type {
-  AddPairedEditionWithCoverInput,
   CreateBookWithCoverInput,
   UpdateBookWithCoverInput,
 } from '@/lib/validations/catalog';

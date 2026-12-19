@@ -1,4 +1,4 @@
-import { and, eq } from 'drizzle-orm';
+import { eq } from 'drizzle-orm';
 import { db } from '@/db';
 import {
   batchDailyTasks,
@@ -12,7 +12,7 @@ export async function publishFollowerTask(params: {
   curriculumStepId: string;
   batchDayNumber: number;
   scheduledDate: string;
-  localCaptionOverride?: string;
+  contentOverride?: string;
 }) {
   const group = await db.query.paceGroups.findFirst({
     where: eq(paceGroups.id, params.paceGroupId),
@@ -29,10 +29,7 @@ export async function publishFollowerTask(params: {
       where: eq(curriculumSteps.id, params.curriculumStepId),
     }),
     db.query.books.findFirst({
-      where: and(
-        eq(books.catalogSlotId, group.activeCatalogSlotId),
-        eq(books.language, 'en'),
-      ),
+      where: eq(books.catalogSlotId, group.activeCatalogSlotId),
     }),
   ]);
 
@@ -52,7 +49,7 @@ export async function publishFollowerTask(params: {
       curriculumStepId: params.curriculumStepId,
       batchDayNumber: params.batchDayNumber,
       scheduledDate: params.scheduledDate,
-      localCaptionOverride: params.localCaptionOverride || null,
+      localCaptionOverride: params.contentOverride || null,
       publicationStatus: 'published',
       publishedAt: new Date(),
     })

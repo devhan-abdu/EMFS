@@ -32,7 +32,6 @@ vi.mock('@/lib/auth/authorize', () => ({
 }));
 vi.mock('../lib/services/catalog/create-book', () => ({
   createBookWithCover: vi.fn(),
-  addPairedEditionWithCover: vi.fn(),
 }));
 vi.mock('../lib/services/catalog/reorder-catalog', () => ({
   reorderCatalogSlots: vi.fn(),
@@ -53,7 +52,6 @@ describe('createBookAction', () => {
 
     const result = await createBookAction({
       title: 'Test Book',
-      language: 'en',
       pageCount: 100,
     });
 
@@ -79,7 +77,6 @@ describe('createBookAction', () => {
 
     const result = await createBookAction({
       title: 'Test Book',
-      language: 'en',
       pageCount: 100,
     });
 
@@ -119,17 +116,14 @@ describe('createBookAction', () => {
       data: {
         id: 'book-123',
         title: 'Clean Architecture',
-        language: 'en',
         author: 'Robert C. Martin',
         coverUrl: 'covers/test-uuid.webp',
         sequenceOrder: 1,
-        pairedBookId: null,
       },
     });
 
     const result = await createBookAction({
       title: 'Clean Architecture',
-      language: 'en',
       author: 'Robert C. Martin',
       pageCount: 432,
     });
@@ -142,7 +136,6 @@ describe('createBookAction', () => {
     }
     expect(createBookModule.createBookWithCover).toHaveBeenCalledWith({
       title: 'Clean Architecture',
-      language: 'en',
       author: 'Robert C. Martin',
       summary: undefined,
       pageCount: 432,
@@ -174,17 +167,14 @@ describe('createBookAction', () => {
       data: {
         id: 'book-456',
         title: 'Atomic Habits',
-        language: 'am',
         author: 'James Clear',
         coverUrl: 'covers/habits.webp',
         sequenceOrder: 2,
-        pairedBookId: null,
       },
     });
 
     const formData = new FormData();
     formData.append('title', 'Atomic Habits');
-    formData.append('language', 'am');
     formData.append('author', 'James Clear');
     formData.append('pageCount', '320');
     const fakeFile = new File([new Uint8Array([1, 2, 3])], 'cover.png', {
@@ -198,7 +188,6 @@ describe('createBookAction', () => {
     expect(createBookModule.createBookWithCover).toHaveBeenCalledWith(
       expect.objectContaining({
         title: 'Atomic Habits',
-        language: 'am',
         author: 'James Clear',
         pageCount: '320',
         cover: expect.objectContaining({
@@ -230,23 +219,21 @@ describe('createBookAction', () => {
       ok: false,
       errors: [
         {
-          field: 'language',
+          field: 'title',
           code: 'invalid_string',
-          message: 'language must be en or am',
+          message: 'Title is required.',
         },
       ],
     });
 
     const result = await createBookAction({
-      title: 'Test Book',
-      language: 'ENGLISH',
+      title: '',
       pageCount: 100,
     });
 
     expect(result.ok).toBe(false);
     if (!result.ok) {
-      expect(result.errors[0].field).toBe('language');
-      expect(result.errors[0].code).toBe('invalid_string');
+      expect(result.errors[0].field).toBe('title');
     }
   });
 });

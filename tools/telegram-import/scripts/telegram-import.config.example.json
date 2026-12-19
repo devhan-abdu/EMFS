@@ -1,0 +1,21 @@
+{
+  "batch": "Batch 1",
+  "allowedSenderIds": ["user6341805523"],
+  "topics": [
+    { "paceGroup": "Rehletel Ilem", "maxPages": 20, "exportDir": "rehletel-ilem" },
+    { "paceGroup": "Hanu Try", "maxPages": 10, "exportDir": "hanu-try" }
+  ],
+  "books": [
+    { "order": 1, "title": "Atomic Habits", "aliases": ["atomic habit"] },
+    { "order": 2, "title": "Ego Is the Enemy" },
+    { "order": 3, "title": "Rich Dad Poor Dad" },
+    { "order": 4, "title": "The Psychology of Money" },
+    { "order": 5, "title": "የአማኞች ጋሻ" },
+    { "order": 6, "title": "The Art of Thinking Clearly" },
+    { "order": 7, "title": "Surrounded by Idiots" },
+    { "order": 8, "title": "Think and Grow Rich" },
+    { "order": 9, "title": "The Magic of Thinking Big" },
+    { "order": 10, "title": "Dopamine Nation", "aliases": ["dopamine nation book"] },
+    { "order": 11, "title": "Think Again" }
+  ]
+}

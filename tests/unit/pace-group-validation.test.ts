@@ -77,4 +77,16 @@ describe('pace group page-range validation', () => {
       }).success,
     ).toBe(false);
   });
+
+  it('does not accept a client-supplied starting catalog slot', () => {
+    const parsed = createPaceGroupSchema.parse({
+      batchId,
+      name: 'Group Alpha',
+      minPages: 10,
+      maxPages: 20,
+      startingCatalogSlotId: '33333333-3333-4333-8333-333333333333',
+    });
+
+    expect(parsed).not.toHaveProperty('startingCatalogSlotId');
+  });
 });

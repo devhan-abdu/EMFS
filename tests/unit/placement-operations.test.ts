@@ -38,6 +38,7 @@ vi.mock('next/cache', () => ({
   revalidatePath: vi.fn(),
 }));
 
+import { paceMemberAssignments } from '@/db/schema';
 import {
   assignMemberToPaceGroup,
   moveMemberToPaceGroup,
@@ -59,6 +60,13 @@ function createMockTx(options: {
   targetGroupBatchId?: string;
   targetGroupArchived?: boolean;
   existingActiveMembership?: { id: string; paceGroupId: string } | null;
+  eligibleAdmins?: Array<{
+    profileId: string;
+    firstName: string;
+    fatherName: string;
+    grandfatherName: string | null;
+    email: string;
+  }>;
 }) {
   const {
     batchExists = true,
@@ -67,47 +75,55 @@ function createMockTx(options: {
     targetGroupBatchId = MOCK_BATCH_ID,
     targetGroupArchived = false,
     existingActiveMembership = null,
+    eligibleAdmins = [],
   } = options;
 
   let selectCallCount = 0;
 
+  const selectChain = {
+    innerJoin: vi.fn(() => selectChain),
+    where: vi.fn(() => selectChain),
+    limit: vi.fn().mockImplementation(() => {
+      selectCallCount++;
+      if (selectCallCount === 1) {
+        return Promise.resolve(
+          batchExists ? [{ id: MOCK_BATCH_ID, name: 'Batch 5' }] : [],
+        );
+      }
+      if (selectCallCount === 2) {
+        return Promise.resolve(
+          memberEnrolled ? [{ id: 'bm-1', status: 'active' }] : [],
+        );
+      }
+      if (selectCallCount === 3) {
+        return Promise.resolve(
+          targetGroupExists
+            ? [
+                {
+                  id: MOCK_GROUP_1_ID,
+                  batchId: targetGroupBatchId,
+                  archived: targetGroupArchived,
+                },
+              ]
+            : [],
+        );
+      }
+      if (selectCallCount === 4) {
+        return Promise.resolve(
+          existingActiveMembership ? [existingActiveMembership] : [],
+        );
+      }
+      return Promise.resolve([]);
+    }),
+    orderBy: vi.fn(() => Promise.resolve(eligibleAdmins)),
+    groupBy: vi.fn(() => Promise.resolve([])),
+    then: (
+      resolve: (value: unknown[]) => unknown,
+      reject: (reason: unknown) => unknown,
+    ) => Promise.resolve([]).then(resolve, reject),
+  };
   const selectMock = vi.fn().mockImplementation(() => ({
-    from: vi.fn().mockImplementation(() => ({
-      where: vi.fn().mockImplementation(() => ({
-        limit: vi.fn().mockImplementation(() => {
-          selectCallCount++;
-          if (selectCallCount === 1) {
-            return Promise.resolve(
-              batchExists ? [{ id: MOCK_BATCH_ID, name: 'Batch 5' }] : [],
-            );
-          }
-          if (selectCallCount === 2) {
-            return Promise.resolve(
-              memberEnrolled ? [{ id: 'bm-1', status: 'active' }] : [],
-            );
-          }
-          if (selectCallCount === 3) {
-            return Promise.resolve(
-              targetGroupExists
-                ? [
-                    {
-                      id: MOCK_GROUP_1_ID,
-                      batchId: targetGroupBatchId,
-                      archived: targetGroupArchived,
-                    },
-                  ]
-                : [],
-            );
-          }
-          if (selectCallCount === 4) {
-            return Promise.resolve(
-              existingActiveMembership ? [existingActiveMembership] : [],
-            );
-          }
-          return Promise.resolve([]);
-        }),
-      })),
-    })),
+    from: vi.fn(() => selectChain),
   }));
 
   const insertedMembership = {
@@ -183,7 +199,7 @@ describe('Individual Member Placement Service', () => {
       expect(result.audit.toPaceGroupId).toBe(MOCK_GROUP_1_ID);
       expect(result.audit.moveReason).toBe('Initial placement');
       expect(tx.insert).toHaveBeenCalledTimes(2);
-      expect(tx.update).not.toHaveBeenCalled();
+      expect(tx.update).toHaveBeenCalledTimes(1);
     });
 
     it('throws BATCH_NOT_FOUND when batch does not exist', async () => {
@@ -276,6 +292,34 @@ describe('Individual Member Placement Service', () => {
         ),
       ).rejects.toThrowError(PlacementError);
     });
+
+    it('auto-assigns the new placement to an eligible Pace Admin in the same transaction', async () => {
+      const tx = createMockTx({
+        eligibleAdmins: [
+          {
+            profileId: 'pace-admin-1',
+            firstName: 'Admin',
+            fatherName: 'One',
+            grandfatherName: null,
+            email: 'admin@example.com',
+          },
+        ],
+      });
+
+      const result = await assignMemberToPaceGroup(
+        {
+          batchId: MOCK_BATCH_ID,
+          profileId: MOCK_PROFILE_ID,
+          paceGroupId: MOCK_GROUP_1_ID,
+        },
+        MOCK_ACTOR_ID,
+        tx as never,
+      );
+
+      expect(result.membership.status).toBe('active');
+      expect(tx.insert).toHaveBeenCalledTimes(3);
+      expect(tx.insert).toHaveBeenNthCalledWith(3, paceMemberAssignments);
+    });
   });
 
   describe('moveMemberToPaceGroup', () => {
@@ -305,7 +349,7 @@ describe('Individual Member Placement Service', () => {
 
       expect(result.previousMembershipId).toBe('pgm-old');
       expect(result.newMembership.status).toBe('active');
-      expect(tx.update).toHaveBeenCalledTimes(1);
+      expect(tx.update).toHaveBeenCalledTimes(4);
       expect(tx.insert).toHaveBeenCalledTimes(2);
     });
 

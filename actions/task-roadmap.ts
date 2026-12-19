@@ -13,6 +13,7 @@ import {
   saveCurriculumStepVersion,
   saveCurriculumTask,
 } from '@/lib/services/curriculum/task-roadmap';
+import { dispatchDueTelegramTaskDeliveries } from '@/lib/services/telegram/task-delivery';
 import { uploadCoverImage } from '@/lib/services/catalog/upload-cover-image';
 import {
   curriculumStepSchema,
@@ -165,10 +166,7 @@ export async function saveCurriculumTaskAction(
     revalidateRoadmap(taskInput.batchId, taskInput.paceGroupId);
     return {
       ok: true,
-      message:
-        taskInput.intent === 'schedule'
-          ? 'Task scheduled for Telegram delivery.'
-          : 'Task draft saved.',
+      message: 'Task saved.',
     };
   } catch (error) {
     if (uploadedImageUrl) await cleanupUploadedImage(uploadedImageUrl);
@@ -191,8 +189,32 @@ export async function manageTaskDeliveryAction(
   try {
     await requirePaceGroupAccess(parsed.data.paceGroupId);
     const message = await manageTaskDelivery(parsed.data);
+    if (
+      parsed.data.intent === 'publish_now' ||
+      parsed.data.intent === 'retry'
+    ) {
+      const delivery = await dispatchDueTelegramTaskDeliveries(
+        new Date(),
+        1,
+        parsed.data.taskId,
+      );
+      if (delivery.sent !== 1) {
+        const failure = delivery.failures[0]?.error;
+        revalidateRoadmap(parsed.data.batchId, parsed.data.paceGroupId);
+        throw new Error(
+          failure ??
+            'The task was not published. It may already be processing; refresh and check its status.',
+        );
+      }
+    }
     revalidateRoadmap(parsed.data.batchId, parsed.data.paceGroupId);
-    return { ok: true, message };
+    return {
+      ok: true,
+      message:
+        parsed.data.intent === 'publish_now' || parsed.data.intent === 'retry'
+          ? 'Task published to Telegram.'
+          : message,
+    };
   } catch (error) {
     return { ok: false, error: getErrorMessage(error) };
   }

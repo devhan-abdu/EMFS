@@ -1,4 +1,4 @@
-import { asc, eq, gt, inArray, sql } from 'drizzle-orm';
+import { asc, eq, gt, sql } from 'drizzle-orm';
 
 import { db } from '@/db';
 import {
@@ -24,8 +24,6 @@ import {
 
 export type DeleteBookResult = ActionResult<{
   bookId: string;
-  deletedBookIds: string[];
-  deletedEditionsCount: number;
   freedSlot: number;
 }>;
 
@@ -35,8 +33,8 @@ export type ArchiveCatalogSlotResult = ActionResult<{
 }>;
 
 /**
- * Deletes an unused catalog slot and its editions. Referenced slots are blocked
- * so curriculum, scheduled tasks, and progress history remain intact.
+ * Deletes an unused catalog slot and its book. Referenced slots are blocked so
+ * curriculum, scheduled tasks, and progress history remain intact.
  */
 export async function deleteBook(
   input: DeleteBookInput,
@@ -53,6 +51,7 @@ export async function deleteBook(
     const [target] = await tx
       .select({
         id: books.id,
+        coverUrl: books.coverUrl,
         catalogSlotId: books.catalogSlotId,
         sequenceOrder: catalogSlots.sequenceOrder,
       })
@@ -74,19 +73,7 @@ export async function deleteBook(
       };
     }
 
-    const slotBooks = await tx
-      .select({
-        id: books.id,
-        coverUrl: books.coverUrl,
-      })
-      .from(books)
-      .where(eq(books.catalogSlotId, target.catalogSlotId));
-
-    const ids = slotBooks.map((book) => book.id);
-    const coverUrls = slotBooks
-      .map((book) => book.coverUrl)
-      .filter((url): url is string => Boolean(url));
-    const deletedEditionsCount = Math.max(0, ids.length - 1);
+    const coverUrls = target.coverUrl ? [target.coverUrl] : [];
 
     const [curriculumReference] = await tx
       .select({ id: curriculumSteps.id })
@@ -134,12 +121,8 @@ export async function deleteBook(
 
     await tx
       .delete(editionPageAnchors)
-      .where(inArray(editionPageAnchors.editionBookId, ids));
-    await tx
-      .update(books)
-      .set({ pairedBookId: null, updatedAt: sql`now()` })
-      .where(inArray(books.id, ids));
-    await tx.delete(books).where(inArray(books.id, ids));
+      .where(eq(editionPageAnchors.editionBookId, target.id));
+    await tx.delete(books).where(eq(books.id, target.id));
     await tx
       .delete(catalogSlots)
       .where(eq(catalogSlots.id, target.catalogSlotId));
@@ -164,8 +147,6 @@ export async function deleteBook(
       ok: true as const,
       data: {
         bookId,
-        deletedBookIds: ids,
-        deletedEditionsCount,
         freedSlot: target.sequenceOrder,
         coverUrls,
       },
