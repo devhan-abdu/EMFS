@@ -41,6 +41,9 @@ yarn-error.log*
 *.tsbuildinfo
 next-env.d.ts
 note.txt
+change.txt
+/telegram-import
+/tools
 
 # keep project docs tracked
 !docs/

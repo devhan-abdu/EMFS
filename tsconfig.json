@@ -31,5 +31,13 @@
     ".next/dev/types/**/*.ts",
     "**/*.mts"
   ],
-  "exclude": ["node_modules", "tests"]
+  "exclude": [
+    "node_modules",
+    "tests",
+    "tools/**/*.test.ts",
+    "catalog-update",
+    "telegram-import-script (2)",
+    "public/tests",
+    "docs/plans/member-workspace-source-and-epics"
+  ]
 }
