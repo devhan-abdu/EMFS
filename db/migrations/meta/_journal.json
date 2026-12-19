@@ -169,6 +169,27 @@
       "when": 1796711029250,
       "tag": "0023_brown_pet_avengers",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1796817619940,
+      "tag": "0024_pace_member_assignments",
+      "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1797623078295,
+      "tag": "0025_telegram_history_reflections",
+      "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1797623975419,
+      "tag": "0026_abnormal_lockjaw",
+      "breakpoints": true
     }
   ]
 }

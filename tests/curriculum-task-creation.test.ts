@@ -1,9 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import {
-  batchDailyTasks,
-  curriculumStepEditions,
-  curriculumSteps,
-} from '@/db/schema';
+import { batchDailyTasks, curriculumSteps } from '@/db/schema';
 import { createAndPublishPioneerTask } from '../lib/services/curriculum/publish-pioneer-task';
 import { publishFollowerTask } from '../lib/services/curriculum/publish-follower-task';
 
@@ -33,7 +29,7 @@ describe('curriculum task creation', () => {
     vi.resetAllMocks();
   });
 
-  it('creates a pioneer task with the active catalog slot and English edition range', async () => {
+  it('creates a pioneer task with the active slot, page range, and content', async () => {
     const group = {
       id: 'group-1',
       batchId: 'batch-1',
@@ -44,7 +40,6 @@ describe('curriculum task creation', () => {
     const book = {
       id: 'book-en-2',
       catalogSlotId: 'slot-2',
-      language: 'en',
       pageCount: 120,
     };
     const savedStep = {
@@ -53,16 +48,9 @@ describe('curriculum task creation', () => {
       paceSize: 10,
       stepNumber: 2,
       version: 1,
-    };
-    const savedEdition = {
-      id: 'edition-1',
-      curriculumStepId: 'step-1',
-      catalogSlotId: 'slot-2',
-      bookId: 'book-en-2',
       startPage: 11,
       endPage: 20,
-      caption: 'Read pages 11–20',
-      chapterLabel: null,
+      content: '<b>Read pages 11–20</b>',
     };
     const publishedPost = {
       id: 'task-1',
@@ -84,11 +72,7 @@ describe('curriculum task creation', () => {
         insert: vi.fn((table) => ({
           values: vi.fn(() => ({
             returning: vi.fn(async () =>
-              table === curriculumSteps
-                ? [savedStep]
-                : table === curriculumStepEditions
-                  ? [savedEdition]
-                  : [publishedPost],
+              table === curriculumSteps ? [savedStep] : [publishedPost],
             ),
           })),
         })),
@@ -100,7 +84,7 @@ describe('curriculum task creation', () => {
     const result = await createAndPublishPioneerTask({
       paceGroupId: 'group-1',
       stepNumber: 2,
-      caption: 'Read pages 11–20',
+      content: '<b>Read pages 11–20</b>',
       startPage: 11,
       endPage: 20,
       batchDayNumber: 3,
@@ -111,12 +95,9 @@ describe('curriculum task creation', () => {
       catalogSlotId: 'slot-2',
       paceSize: 10,
       stepNumber: 2,
-    });
-    expect(result.savedEdition).toMatchObject({
-      bookId: 'book-en-2',
       startPage: 11,
       endPage: 20,
-      caption: 'Read pages 11–20',
+      content: '<b>Read pages 11–20</b>',
     });
     expect(result.publishedPost).toMatchObject({
       paceGroupId: 'group-1',
@@ -139,11 +120,13 @@ describe('curriculum task creation', () => {
       paceSize: 10,
       stepNumber: 2,
       version: 1,
+      startPage: 11,
+      endPage: 20,
+      content: 'Read',
     };
     const book = {
       id: 'book-en-2',
       catalogSlotId: 'slot-2',
-      language: 'en',
       pageCount: 120,
     };
     const publishedTask = {
@@ -198,7 +181,6 @@ describe('curriculum task creation', () => {
     const book = {
       id: 'book-en-2',
       catalogSlotId: 'slot-2',
-      language: 'en',
       pageCount: 120,
     };
 

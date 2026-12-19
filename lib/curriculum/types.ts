@@ -62,11 +62,9 @@ export type PostRef = {
 export type ProgramBook = {
   id: string;
   title: string;
-  language: string;
   sequenceOrder: number;
   author?: string | null;
   coverUrl?: string | null;
   summary?: string | null;
   pageCount?: number | null;
-  pairedBookId?: string | null;
 };

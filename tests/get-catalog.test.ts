@@ -1,39 +1,121 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { getCatalog } from '../lib/services/catalog/get-catalog';
 import { getCatalogAction } from '../actions/catalog';
+import { getCatalog } from '../lib/services/catalog/get-catalog';
 
-const mocks = vi.hoisted(() => {
-  const selectMock = vi.fn();
-  const selectDistinctMock = vi.fn();
-  const findManyMock = vi.fn();
-
-  return { selectMock, selectDistinctMock, findManyMock };
-});
-
-const { selectMock, selectDistinctMock, findManyMock } = mocks;
+const mocks = vi.hoisted(() => ({ selectMock: vi.fn() }));
+const { selectMock } = mocks;
 
 vi.mock('server-only', () => ({}));
 vi.mock('@/db', () => ({
-  db: {
-    select: mocks.selectMock,
-    selectDistinct: mocks.selectDistinctMock,
-    query: {
-      books: {
-        findMany: mocks.findManyMock,
-      },
-    },
-  },
+  db: { select: mocks.selectMock, selectDistinct: mocks.selectMock },
 }));
+
+function mockCatalogQueries({
+  stats,
+  slots,
+  stepCounts,
+  activeReaders,
+  books,
+}: {
+  stats: { totalBooks: number; totalSlots: number };
+  slots: { id: string; sequenceOrder: number }[];
+  stepCounts: {
+    catalogSlotId: string;
+    paceSize: number;
+    count: number;
+    completedSteps: number;
+  }[];
+  activeReaders: {
+    catalogSlotId: string;
+    batchName: string;
+    paceGroupName: string;
+    minPages: number;
+    maxPages: number;
+  }[];
+  books: {
+    id: string;
+    catalogSlotId: string;
+    title: string;
+    author: string | null;
+    coverUrl: string | null;
+    summary: string | null;
+    pageCount: number | null;
+    createdAt: Date;
+    updatedAt: Date;
+  }[];
+}) {
+  selectMock
+    .mockReturnValueOnce({
+      from: vi.fn(() => ({
+        innerJoin: vi.fn(() => ({
+          where: vi.fn(async () => [stats]),
+        })),
+      })),
+    })
+    .mockReturnValueOnce({
+      from: vi.fn(() => ({
+        innerJoin: vi.fn(() => ({
+          where: vi.fn(() => ({
+            orderBy: vi.fn(() => ({
+              limit: vi.fn(() => ({
+                offset: vi.fn(async () => slots),
+              })),
+            })),
+          })),
+        })),
+      })),
+    })
+    .mockReturnValueOnce({
+      from: vi.fn(() => ({
+        where: vi.fn(() => ({
+          groupBy: vi.fn(async () => stepCounts),
+        })),
+      })),
+    })
+    .mockReturnValueOnce({
+      from: vi.fn(() => ({
+        innerJoin: vi.fn(() => ({
+          innerJoin: vi.fn(() => ({
+            innerJoin: vi.fn(() => ({
+              where: vi.fn(async () => activeReaders),
+            })),
+          })),
+        })),
+      })),
+    })
+    .mockReturnValueOnce({
+      from: vi.fn(() => ({
+        where: vi.fn(async () => books),
+      })),
+    });
+}
+
+const book = (
+  id: string,
+  catalogSlotId: string,
+  title: string,
+  date: string,
+) => ({
+  id,
+  catalogSlotId,
+  title,
+  author: null,
+  coverUrl: null,
+  summary: null,
+  pageCount: 100,
+  createdAt: new Date(date),
+  updatedAt: new Date(date),
+});
 
 describe('getCatalog Service', () => {
   beforeEach(() => {
     vi.resetAllMocks();
   });
 
-  it('handles empty catalog gracefully', async () => {
+  it('handles an empty catalog gracefully', async () => {
     selectMock.mockReturnValueOnce({
       from: vi.fn(() => ({
-        leftJoin: vi.fn(() => ({
+        innerJoin: vi.fn(() => ({
           where: vi.fn(async () => [{ totalBooks: 0, totalSlots: 0 }]),
         })),
       })),
@@ -58,192 +140,164 @@ describe('getCatalog Service', () => {
     }
   });
 
-  it('returns paginated slots with paired editions and tasks count', async () => {
-    // 1. Stats query mock
-    selectMock.mockReturnValueOnce({
-      from: vi.fn(() => ({
-        leftJoin: vi.fn(() => ({
-          where: vi.fn(async () => [{ totalBooks: 3, totalSlots: 2 }]),
-        })),
-      })),
-    });
-
-    // 2. Distinct slots query mock
-    selectDistinctMock.mockReturnValueOnce({
-      from: vi.fn(() => ({
-        where: vi.fn(() => ({
-          orderBy: vi.fn(() => ({
-            limit: vi.fn(() => ({
-              offset: vi.fn(async () => [
-                { id: 'slot-1', sequenceOrder: 1 },
-                { id: 'slot-2', sequenceOrder: 2 },
-              ]),
-            })),
-          })),
-        })),
-      })),
-    });
-
-    // 3. FindMany query mock
-    const mockBook1En = {
-      id: 'b1-en',
-      catalogSlotId: 'slot-1',
-      title: 'Atomic Habits',
-      language: 'en',
-      author: 'James Clear',
-      coverUrl: 'covers/b1.webp',
-      sequenceOrder: 1,
-      pairedBookId: 'b1-am',
-      createdAt: new Date('2026-01-01'),
-      updatedAt: new Date('2026-01-01'),
-      pairedBook: {
-        id: 'b1-am',
-        title: 'አቶሚክ ልማዶች',
-        language: 'am',
-        author: 'James Clear',
-        coverUrl: 'covers/b1-am.webp',
-      },
-    };
-
-    const mockBook1Am = {
-      id: 'b1-am',
-      catalogSlotId: 'slot-1',
-      title: 'አቶሚክ ልማዶች',
-      language: 'am',
-      author: 'James Clear',
-      coverUrl: 'covers/b1-am.webp',
-      sequenceOrder: 1,
-      pairedBookId: 'b1-en',
-      createdAt: new Date('2026-01-01'),
-      updatedAt: new Date('2026-01-01'),
-      pairedBook: {
-        id: 'b1-en',
-        title: 'Atomic Habits',
-        language: 'en',
-        author: 'James Clear',
-        coverUrl: 'covers/b1.webp',
-      },
-    };
-
-    const mockBook2En = {
-      id: 'b2-en',
-      catalogSlotId: 'slot-2',
-      title: 'Deep Work',
-      language: 'en',
-      author: 'Cal Newport',
-      coverUrl: null,
-      sequenceOrder: 2,
-      pairedBookId: null,
-      createdAt: new Date('2026-01-02'),
-      updatedAt: new Date('2026-01-02'),
-      pairedBook: null,
-    };
-
-    findManyMock.mockResolvedValueOnce([mockBook1Am, mockBook1En, mockBook2En]);
-
-    selectMock.mockReturnValueOnce({
-      from: vi.fn(() => ({
-        where: vi.fn(() => ({
-          groupBy: vi.fn(async () => [
-            { catalogSlotId: 'slot-1', count: 2 },
-            { catalogSlotId: 'slot-2', count: 1 },
-          ]),
-        })),
-      })),
+  it('returns one book per slot with curriculum task counts', async () => {
+    mockCatalogQueries({
+      stats: { totalBooks: 2, totalSlots: 2 },
+      slots: [
+        { id: 'slot-1', sequenceOrder: 1 },
+        { id: 'slot-2', sequenceOrder: 2 },
+      ],
+      stepCounts: [
+        {
+          catalogSlotId: 'slot-1',
+          paceSize: 5,
+          count: 22,
+          completedSteps: 20,
+        },
+        {
+          catalogSlotId: 'slot-1',
+          paceSize: 10,
+          count: 7,
+          completedSteps: 7,
+        },
+        {
+          catalogSlotId: 'slot-1',
+          paceSize: 20,
+          count: 2,
+          completedSteps: 2,
+        },
+        {
+          catalogSlotId: 'slot-1',
+          paceSize: 40,
+          count: 1,
+          completedSteps: 1,
+        },
+        {
+          catalogSlotId: 'slot-2',
+          paceSize: 10,
+          count: 1,
+          completedSteps: 1,
+        },
+      ],
+      activeReaders: [
+        {
+          catalogSlotId: 'slot-1',
+          batchName: 'Batch 1',
+          paceGroupName: '10 pages/day',
+          minPages: 10,
+          maxPages: 10,
+        },
+      ],
+      books: [
+        book('b1', 'slot-1', 'Atomic Habits', '2026-01-01'),
+        book('b2', 'slot-2', 'Deep Work', '2026-01-02'),
+      ],
     });
 
     const result = await getCatalog({ page: 1, limit: 2 });
 
     expect(result.ok).toBe(true);
     if (result.ok) {
-      expect(result.data.pagination).toEqual({
-        page: 1,
-        limit: 2,
-        pageSize: 2,
-        totalSlots: 2,
-        totalBooks: 3,
-        totalPages: 1,
-        hasNextPage: false,
-        hasPrevPage: false,
-      });
-
-      expect(result.data.slots).toHaveLength(2);
-      expect(result.data.slots[0].slot).toBe(1);
-      expect(result.data.slots[0].editions).toHaveLength(2);
-      expect(result.data.slots[0].editions[0].title).toBe('አቶሚክ ልማዶች');
-      expect(result.data.slots[0].editions[1].title).toBe('Atomic Habits');
-      expect(result.data.slots[0].editions[1].tasksCount).toBe(2);
-      expect(result.data.slots[0].editions[0].tasksCount).toBe(2);
-
-      expect(result.data.slots[1].slot).toBe(2);
-      expect(result.data.slots[1].editions).toHaveLength(1);
-      expect(result.data.slots[1].editions[0].title).toBe('Deep Work');
-      expect(result.data.slots[1].editions[0].tasksCount).toBe(1);
-
-      expect(result.data.books).toHaveLength(3);
+      expect(result.data.pagination.totalBooks).toBe(2);
+      expect(result.data.slots).toEqual([
+        {
+          slot: 1,
+          book: expect.objectContaining({
+            id: 'b1',
+            title: 'Atomic Habits',
+            sequenceOrder: 1,
+            tasksCount: 32,
+            paceReadiness: [
+              {
+                paceSize: 5,
+                completedSteps: 20,
+                expectedSteps: 20,
+                percent: 100,
+              },
+              {
+                paceSize: 10,
+                completedSteps: 7,
+                expectedSteps: 10,
+                percent: 70,
+              },
+              {
+                paceSize: 20,
+                completedSteps: 2,
+                expectedSteps: 5,
+                percent: 40,
+              },
+              {
+                paceSize: 40,
+                completedSteps: 1,
+                expectedSteps: 3,
+                percent: 33,
+              },
+            ],
+            currentReaders: [
+              {
+                batchName: 'Batch 1',
+                paceGroupName: '10 pages/day',
+                minPages: 10,
+                maxPages: 10,
+              },
+            ],
+          }),
+        },
+        {
+          slot: 2,
+          book: expect.objectContaining({
+            id: 'b2',
+            title: 'Deep Work',
+            sequenceOrder: 2,
+            tasksCount: 1,
+            paceReadiness: [
+              {
+                paceSize: 5,
+                completedSteps: 0,
+                expectedSteps: 20,
+                percent: 0,
+              },
+              {
+                paceSize: 10,
+                completedSteps: 1,
+                expectedSteps: 10,
+                percent: 10,
+              },
+              {
+                paceSize: 20,
+                completedSteps: 0,
+                expectedSteps: 5,
+                percent: 0,
+              },
+              {
+                paceSize: 40,
+                completedSteps: 0,
+                expectedSteps: 3,
+                percent: 0,
+              },
+            ],
+            currentReaders: [],
+          }),
+        },
+      ]);
+      expect(result.data.books).toHaveLength(2);
     }
   });
 
-  it('calculates hasNextPage and hasPrevPage correctly across multiple pages', async () => {
-    selectMock.mockReturnValueOnce({
-      from: vi.fn(() => ({
-        leftJoin: vi.fn(() => ({
-          where: vi.fn(async () => [{ totalBooks: 5, totalSlots: 5 }]),
-        })),
-      })),
+  it('calculates pagination using catalog slots as the reading order', async () => {
+    mockCatalogQueries({
+      stats: { totalBooks: 5, totalSlots: 5 },
+      slots: [
+        { id: 'slot-3', sequenceOrder: 3 },
+        { id: 'slot-4', sequenceOrder: 4 },
+      ],
+      stepCounts: [],
+      activeReaders: [],
+      books: [
+        book('b3', 'slot-3', 'Book 3', '2026-01-03'),
+        book('b4', 'slot-4', 'Book 4', '2026-01-04'),
+      ],
     });
-
-    selectDistinctMock.mockReturnValueOnce({
-      from: vi.fn(() => ({
-        where: vi.fn(() => ({
-          orderBy: vi.fn(() => ({
-            limit: vi.fn(() => ({
-              offset: vi.fn(async () => [
-                { id: 'slot-3', sequenceOrder: 3 },
-                { id: 'slot-4', sequenceOrder: 4 },
-              ]),
-            })),
-          })),
-        })),
-      })),
-    });
-
-    selectMock.mockReturnValueOnce({
-      from: vi.fn(() => ({
-        where: vi.fn(() => ({
-          groupBy: vi.fn(async () => []),
-        })),
-      })),
-    });
-
-    findManyMock.mockResolvedValueOnce([
-      {
-        id: 'b3',
-        catalogSlotId: 'slot-3',
-        title: 'Book 3',
-        language: 'en',
-        author: null,
-        coverUrl: null,
-        sequenceOrder: 3,
-        pairedBookId: null,
-        createdAt: new Date(),
-        updatedAt: new Date(),
-        pairedBook: null,
-      },
-      {
-        id: 'b4',
-        catalogSlotId: 'slot-4',
-        title: 'Book 4',
-        language: 'en',
-        author: null,
-        coverUrl: null,
-        sequenceOrder: 4,
-        pairedBookId: null,
-        createdAt: new Date(),
-        updatedAt: new Date(),
-        pairedBook: null,
-      },
-    ]);
 
     const result = await getCatalog({ page: 2, limit: 2 });
 
@@ -261,6 +315,60 @@ describe('getCatalog Service', () => {
       });
     }
   });
+
+  it('does not claim readiness when the book page count is unknown', async () => {
+    mockCatalogQueries({
+      stats: { totalBooks: 1, totalSlots: 1 },
+      slots: [{ id: 'slot-1', sequenceOrder: 1 }],
+      stepCounts: [
+        {
+          catalogSlotId: 'slot-1',
+          paceSize: 5,
+          count: 2,
+          completedSteps: 2,
+        },
+      ],
+      activeReaders: [],
+      books: [
+        {
+          ...book('b1', 'slot-1', 'Book without pages', '2026-01-01'),
+          pageCount: null,
+        },
+      ],
+    });
+
+    const result = await getCatalog({ page: 1, limit: 1 });
+
+    expect(result.ok).toBe(true);
+    if (result.ok) {
+      expect(result.data.slots[0]?.book.paceReadiness).toEqual([
+        {
+          paceSize: 5,
+          completedSteps: 2,
+          expectedSteps: null,
+          percent: null,
+        },
+        {
+          paceSize: 10,
+          completedSteps: 0,
+          expectedSteps: null,
+          percent: null,
+        },
+        {
+          paceSize: 20,
+          completedSteps: 0,
+          expectedSteps: null,
+          percent: null,
+        },
+        {
+          paceSize: 40,
+          completedSteps: 0,
+          expectedSteps: null,
+          percent: null,
+        },
+      ]);
+    }
+  });
 });
 
 describe('getCatalogAction Server Action', () => {
@@ -271,7 +379,7 @@ describe('getCatalogAction Server Action', () => {
   it('delegates to getCatalog cleanly', async () => {
     selectMock.mockReturnValueOnce({
       from: vi.fn(() => ({
-        leftJoin: vi.fn(() => ({
+        innerJoin: vi.fn(() => ({
           where: vi.fn(async () => [{ totalBooks: 0, totalSlots: 0 }]),
         })),
       })),

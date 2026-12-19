@@ -1,18 +1,18 @@
-"use server";
+'use server';
 
-import { requireTelegramSession, AuthzError } from "@/lib/auth/authorize";
-import { toggleDailyProgressInputSchema } from "@/lib/validations/daily-progress";
+import { requireTelegramSession, AuthzError } from '@/lib/auth/authorize';
+import { toggleDailyProgressInputSchema } from '@/lib/validations/daily-progress';
 import {
   recordDailyProgressForProfile,
   getDailyProgressForProfile,
   DailyProgressError,
   type ProgressMutationResult,
-} from "@/lib/services/daily-progress";
+} from '@/lib/services/daily-progress';
 
 export type DailyProgressActionState = {
   ok: boolean;
-  data?: ProgressMutationResult["progress"];
-  previousStatus?: "done" | "not_done" | null;
+  data?: ProgressMutationResult['progress'];
+  previousStatus?: 'done' | 'not_done' | null;
   statusChanged?: boolean;
   errors?: {
     formErrors: string[];
@@ -46,7 +46,7 @@ export async function toggleDailyProgressAction(
     }
     return {
       ok: false,
-      errors: { formErrors: ["You must be signed in."], fieldErrors: {} },
+      errors: { formErrors: ['You must be signed in.'], fieldErrors: {} },
     };
   }
 
@@ -61,14 +61,11 @@ export async function toggleDailyProgressAction(
 
   // 3. Mutate strictly for the authenticated member profile
   try {
-    const result = await recordDailyProgressForProfile(
-      currentUser.profile.id,
-      {
-        taskId: parsed.data.taskId,
-        status: parsed.data.status,
-        localDate: parsed.data.localDate,
-      },
-    );
+    const result = await recordDailyProgressForProfile(currentUser.profile.id, {
+      taskId: parsed.data.taskId,
+      status: parsed.data.status,
+      localDate: parsed.data.localDate,
+    });
 
     return {
       ok: true,
@@ -89,7 +86,7 @@ export async function toggleDailyProgressAction(
       ok: false,
       errors: {
         formErrors: [
-          "An unexpected error occurred while saving your reading progress.",
+          'An unexpected error occurred while saving your reading progress.',
         ],
         fieldErrors: {},
       },
@@ -115,7 +112,7 @@ export async function getDailyProgressAction(
     }
     return {
       ok: false,
-      errors: { formErrors: ["You must be signed in."], fieldErrors: {} },
+      errors: { formErrors: ['You must be signed in.'], fieldErrors: {} },
     };
   }
 
@@ -148,7 +145,7 @@ export async function getDailyProgressAction(
     return {
       ok: false,
       errors: {
-        formErrors: ["Failed to retrieve progress record."],
+        formErrors: ['Failed to retrieve progress record.'],
         fieldErrors: {},
       },
     };

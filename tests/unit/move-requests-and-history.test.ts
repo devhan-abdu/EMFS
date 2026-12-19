@@ -51,6 +51,7 @@ import {
   getBatchMoveHistory,
   PlacementError,
 } from '@/lib/services/pace-groups/placement';
+import { attachEmptyPaceAdminEligibilityQuery } from './pace-member-assignment-test-utils';
 import {
   approveMoveRequestAction,
   rejectMoveRequestAction,
@@ -298,6 +299,7 @@ describe('Pending Move Requests & History Service', () => {
           })),
         })),
       };
+      attachEmptyPaceAdminEligibilityQuery(mockTx);
 
       const result = await approveMoveRequest(
         {
@@ -319,7 +321,7 @@ describe('Pending Move Requests & History Service', () => {
       expect(result.audit.movedBy).toBe(MOCK_ACTOR_ID);
 
       // Verify old membership was closed and request status was updated
-      expect(mockTx.update).toHaveBeenCalledTimes(2);
+      expect(mockTx.update).toHaveBeenCalledTimes(5);
       // Verify new membership and audit record were inserted
       expect(mockTx.insert).toHaveBeenCalledTimes(2);
     });

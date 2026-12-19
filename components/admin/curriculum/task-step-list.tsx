@@ -20,6 +20,7 @@ export interface TaskStepItem {
   publicationStatus?: 'draft' | 'published';
   deliveryStatus?: string | null;
   isBankStep?: boolean;
+  bankStatus?: 'bank' | 'local_override';
 }
 
 export interface TaskStepListProps {
@@ -60,7 +61,7 @@ export function TaskStepList({
       {steps.map((step) => {
         const isOpen = activeId === step.id;
         const isPublished = step.publicationStatus === 'published';
-        const isScheduled =
+        const isPublishing =
           step.deliveryStatus === 'pending' ||
           step.deliveryStatus === 'sending';
         const canEditStep =
@@ -109,12 +110,12 @@ export function TaskStepList({
                   >
                     Published
                   </Badge>
-                ) : isScheduled ? (
+                ) : isPublishing ? (
                   <Badge
                     variant="outline"
                     className="h-6 px-2 text-xs font-normal"
                   >
-                    Scheduled
+                    Publishing
                   </Badge>
                 ) : !step.isBankStep ? (
                   <Badge
@@ -122,6 +123,16 @@ export function TaskStepList({
                     className="h-6 px-2 text-xs font-normal text-muted-foreground"
                   >
                     Draft
+                  </Badge>
+                ) : null}
+
+                {step.bankStatus === 'local_override' ? (
+                  <Badge variant="outline" className="h-6 px-2 text-xs">
+                    Local override
+                  </Badge>
+                ) : step.bankStatus === 'bank' ? (
+                  <Badge variant="outline" className="h-6 px-2 text-xs">
+                    Bank task
                   </Badge>
                 ) : null}
 

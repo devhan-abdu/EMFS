@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { Fragment, type ReactNode } from 'react';
 import { CircleAlert, Loader2 } from 'lucide-react';
 
 import {
@@ -14,16 +14,16 @@ import { Section } from './section';
 function setupSteps(managed: boolean): ReactNode[] {
   return managed
     ? [
-        <>Create a new Telegram group</>,
-        <>
+        <Fragment key="create-group">Create a new Telegram group</Fragment>,
+        <Fragment key="enable-topics">
           Turn on <strong>Topics</strong> in the group settings
-        </>,
+        </Fragment>,
       ]
     : [
-        <>Open your existing group</>,
-        <>
+        <Fragment key="open-group">Open your existing group</Fragment>,
+        <Fragment key="check-topics">
           Check <strong>Topics</strong> is on
-        </>,
+        </Fragment>,
       ];
 }
 

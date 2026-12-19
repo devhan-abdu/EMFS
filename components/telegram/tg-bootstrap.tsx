@@ -115,7 +115,6 @@ export function TgBootstrap({
       ? buildTelegramMiniAppUrl(miniAppUrl ?? undefined, fallbackStartParam)
       : miniAppUrl;
 
-  console.log(error, 'what happen when t try to sing in ');
   return (
     <div className="mx-auto max-w-md space-y-4 px-6 py-10">
       <p

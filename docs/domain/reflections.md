@@ -48,6 +48,19 @@ Miss window (no second chance)
   → not_submitted → miss streak → removal path (admin-ops)
 ```
 
+## Historical Telegram imports
+
+The Telegram history importer stores only public, book-related group reflections
+that have an explicit attendance number and a stable Telegram message source.
+These legacy records are linked to the observed profile, batch, pace group, and
+book; they are not private profile reflections and do not create Better Auth
+accounts. Expected counts and member shortfalls are reported as inferences from
+the available numbered posts, not as authoritative attendance decisions.
+
+The importer does not synthesize missed submissions and does not backfill
+`daily_progress` or streak data. Future in-app private reflections and
+attendance-window enforcement remain separate.
+
 ## Enforcement checklist
 
 1. `private` → author only.

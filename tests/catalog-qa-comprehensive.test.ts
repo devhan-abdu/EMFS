@@ -2,19 +2,12 @@ import sharp from 'sharp';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   createBookAction,
-  addPairedEditionAction,
   reorderCatalogSlotsAction,
-  getCatalogAction,
 } from '../actions/catalog';
-import {
-  createBookWithCover,
-  addPairedEditionWithCover,
-} from '../lib/services/catalog/create-book';
+import { createBookWithCover } from '../lib/services/catalog/create-book';
 import { reorderCatalogSlots } from '../lib/services/catalog/reorder-catalog';
-import { getCatalog } from '../lib/services/catalog/get-catalog';
 import {
   createBookSchema,
-  addPairedEditionSchema,
   reorderSlotsSchema,
 } from '../lib/validations/catalog';
 
@@ -41,45 +34,24 @@ const { mockRequireSuperAdmin, AuthzErrorMock } = vi.hoisted(() => {
 });
 
 const mocks = vi.hoisted(() => {
-  const selectMock = vi.fn();
-  const selectDistinctMock = vi.fn();
-  const insertMock = vi.fn();
-  const updateMock = vi.fn();
   const transactionMock = vi.fn();
-  const findManyMock = vi.fn();
 
-  return {
-    selectMock,
-    selectDistinctMock,
-    insertMock,
-    updateMock,
-    transactionMock,
-    findManyMock,
-  };
+  return { transactionMock };
 });
 
-const {
-  selectMock,
-  selectDistinctMock,
-  insertMock,
-  updateMock,
-  transactionMock,
-  findManyMock,
-} = mocks;
+const { transactionMock } = mocks;
 
 vi.mock('server-only', () => ({}));
 vi.mock('@/db', () => ({
   db: {
-    select: mocks.selectMock,
-    selectDistinct: mocks.selectDistinctMock,
-    insert: mocks.insertMock,
-    update: mocks.updateMock,
+    select: vi.fn(() => ({
+      from: vi.fn(() => ({
+        where: vi.fn(() => ({
+          limit: vi.fn(async () => []),
+        })),
+      })),
+    })),
     transaction: mocks.transactionMock,
-    query: {
-      books: {
-        findMany: mocks.findManyMock,
-      },
-    },
   },
 }));
 
@@ -94,6 +66,37 @@ vi.mock('@/lib/auth/authorize', () => ({
     }),
   ),
 }));
+
+function mockBookCreateTransaction(
+  maxOrder: number,
+  bookId = 'book-created',
+  failBookInsert?: Error,
+) {
+  transactionMock.mockImplementation(async (callback) => {
+    let insertCount = 0;
+    const tx = {
+      select: vi.fn(() => ({
+        from: vi.fn(async () => [{ maxOrder }]),
+      })),
+      insert: vi.fn(() => ({
+        values: vi.fn((data) => ({
+          returning: vi.fn(async () => {
+            const isBookInsert = insertCount++ === 1;
+            if (isBookInsert && failBookInsert) throw failBookInsert;
+            return [
+              {
+                id: isBookInsert ? bookId : 'slot-created',
+                ...data,
+              },
+            ];
+          }),
+        })),
+      })),
+    };
+
+    return callback(tx);
+  });
+}
 
 describe('Comprehensive QA Test Suite - EMFS Catalog', () => {
   beforeEach(() => {
@@ -111,29 +114,10 @@ describe('Comprehensive QA Test Suite - EMFS Catalog', () => {
   /* -------------------------------------------------------------------------- */
   describe('1. CREATE BOOK', () => {
     it('valid creation with metadata and automatic sequence_order', async () => {
-      selectMock.mockReturnValueOnce({
-        from: vi.fn(async () => [{ maxSlot: 5 }]),
-      });
-
-      insertMock.mockReturnValueOnce({
-        values: vi.fn((data) => ({
-          returning: vi.fn(async () => [
-            {
-              id: 'book-new',
-              title: data.title,
-              language: data.language,
-              author: data.author,
-              coverUrl: null,
-              sequenceOrder: data.sequenceOrder,
-              pairedBookId: null,
-            },
-          ]),
-        })),
-      });
+      mockBookCreateTransaction(5, 'book-new');
 
       const result = await createBookWithCover({
         title: 'Atomic Habits',
-        language: 'en',
         author: 'James Clear',
         pageCount: 200,
       });
@@ -147,44 +131,33 @@ describe('Comprehensive QA Test Suite - EMFS Catalog', () => {
     });
 
     it('rejects missing title', () => {
-      const parsed = createBookSchema.safeParse({ language: 'en' });
+      const parsed = createBookSchema.safeParse({ pageCount: 100 });
       expect(parsed.success).toBe(false);
     });
 
-    it('rejects invalid language (uppercase / too long)', () => {
-      expect(
-        createBookSchema.safeParse({
-          title: 'Book',
-          language: 'EN',
-          pageCount: 100,
-        }).success,
-      ).toBe(false);
-      expect(
-        createBookSchema.safeParse({
-          title: 'Book',
-          language: 'english',
-          pageCount: 100,
-        }).success,
-      ).toBe(false);
-      expect(
-        createBookSchema.safeParse({
-          title: 'Book',
-          language: 'am',
-          pageCount: 100,
-        }).success,
-      ).toBe(true);
+    it('ignores removed edition metadata', () => {
+      const parsed = createBookSchema.safeParse({
+        title: 'Book',
+        pageCount: 100,
+        language: 'am',
+        pairedBookId: 'legacy-id',
+      });
+
+      expect(parsed.success).toBe(true);
+      if (parsed.success) {
+        expect('language' in parsed.data).toBe(false);
+        expect('pairedBookId' in parsed.data).toBe(false);
+      }
     });
 
     it('supports optional author', () => {
       const withAuthor = createBookSchema.safeParse({
         title: 'Book',
-        language: 'en',
         author: 'Author',
         pageCount: 100,
       });
       const withoutAuthor = createBookSchema.safeParse({
         title: 'Book',
-        language: 'en',
         pageCount: 100,
       });
       expect(withAuthor.success).toBe(true);
@@ -203,25 +176,11 @@ describe('Comprehensive QA Test Suite - EMFS Catalog', () => {
         .png()
         .toBuffer();
 
-      selectMock.mockReturnValue({
-        from: vi.fn(async () => [{ maxSlot: 0 }]),
-      });
-
-      insertMock.mockReturnValue({
-        values: vi.fn((data) => ({
-          returning: vi.fn(async () => [
-            {
-              id: 'book-1',
-              ...data,
-            },
-          ]),
-        })),
-      });
+      mockBookCreateTransaction(0, 'book-1');
 
       // With cover
       const withCover = await createBookWithCover({
         title: 'Book with cover',
-        language: 'en',
         pageCount: 200,
         cover: { body: new Uint8Array(validPng), declaredType: 'image/png' },
       });
@@ -235,7 +194,6 @@ describe('Comprehensive QA Test Suite - EMFS Catalog', () => {
       // Without cover
       const withoutCover = await createBookWithCover({
         title: 'Book without cover',
-        language: 'en',
         pageCount: 200,
       });
       expect(withoutCover.ok).toBe(true);
@@ -245,31 +203,16 @@ describe('Comprehensive QA Test Suite - EMFS Catalog', () => {
     });
 
     it('strips client-provided sequence_order and auto-assigns server sequence_order', async () => {
-      selectMock.mockReturnValueOnce({
-        from: vi.fn(async () => [{ maxSlot: 10 }]),
-      });
-
-      let insertedSequenceOrder: number | undefined;
-      insertMock.mockReturnValueOnce({
-        values: vi.fn((data) => {
-          insertedSequenceOrder = data.sequenceOrder;
-          return {
-            returning: vi.fn(async () => [{ id: 'b1', ...data }]),
-          };
-        }),
-      });
-
       const clientInput = {
         title: 'Malicious Book',
-        language: 'en',
         pageCount: 200,
         sequenceOrder: 9999, // Should be ignored
       };
 
+      mockBookCreateTransaction(10, 'b1');
       const result = await createBookWithCover(clientInput);
       expect(result.ok).toBe(true);
-      expect(insertedSequenceOrder).toBeDefined();
-      expect(insertedSequenceOrder).not.toBe(9999);
+      if (result.ok) expect(result.data.sequenceOrder).toBe(11);
     });
 
     it('enforces authorization: unauthenticated, non-super-admin, super-admin', async () => {
@@ -279,7 +222,6 @@ describe('Comprehensive QA Test Suite - EMFS Catalog', () => {
       );
       const unauth = await createBookAction({
         title: 'B',
-        language: 'en',
         pageCount: 100,
       });
       expect(unauth.ok).toBe(false);
@@ -291,7 +233,6 @@ describe('Comprehensive QA Test Suite - EMFS Catalog', () => {
       );
       const forbidden = await createBookAction({
         title: 'B',
-        language: 'en',
         pageCount: 100,
       });
       expect(forbidden.ok).toBe(false);
@@ -314,111 +255,12 @@ describe('Comprehensive QA Test Suite - EMFS Catalog', () => {
           updatedAt: new Date(),
         },
       });
-      selectMock.mockReturnValueOnce({
-        from: vi.fn(async () => [{ maxSlot: 1 }]),
-      });
-
-      insertMock.mockReturnValueOnce({
-        values: vi.fn((data) => ({
-          returning: vi.fn(async () => [{ id: 'b1', ...data }]),
-        })),
-      });
+      mockBookCreateTransaction(1, 'b1');
       const allowed = await createBookAction({
         title: 'B',
-        language: 'en',
         pageCount: 100,
       });
       expect(allowed.ok).toBe(true);
-    });
-  });
-
-  /* -------------------------------------------------------------------------- */
-  /*                             2. PAIRED EDITION                              */
-  /* -------------------------------------------------------------------------- */
-  describe('2. PAIRED EDITION', () => {
-    it('valid paired edition inherits existing slot and does not consume new sequence_order', async () => {
-      const targetBook = {
-        id: '550e8400-e29b-41d4-a716-446655440000',
-        title: 'Atomic Habits',
-        language: 'en',
-        sequenceOrder: 4,
-        pairedBookId: null,
-      };
-
-      const txMock = {
-        select: vi
-          .fn()
-          .mockReturnValueOnce({
-            from: vi.fn(() => ({
-              where: vi.fn(() => ({ limit: vi.fn(async () => [targetBook]) })),
-            })),
-          })
-          .mockReturnValueOnce({
-            from: vi.fn(() => ({
-              where: vi.fn(() => ({ limit: vi.fn(async () => []) })),
-            })),
-          }),
-        insert: vi.fn(() => ({
-          values: vi.fn((data) => ({
-            returning: vi.fn(async () => [{ id: 'paired-am', ...data }]),
-          })),
-        })),
-        update: vi.fn(() => ({
-          set: vi.fn(() => ({
-            where: vi.fn(async () => [{ id: targetBook.id }]),
-          })),
-        })),
-      };
-
-      transactionMock.mockImplementation(
-        async (cb: (tx: typeof txMock) => Promise<unknown>) => cb(txMock),
-      );
-
-      const result = await addPairedEditionWithCover({
-        pairedBookId: targetBook.id,
-        title: 'አቶሚክ ልማዶች',
-        language: 'am',
-        pageCount: 200,
-      });
-
-      expect(result.ok).toBe(true);
-      if (result.ok) {
-        expect(result.data.sequenceOrder).toBe(4); // Inherits slot 4
-        expect(result.data.pairedBookId).toBe(targetBook.id);
-      }
-      expect(txMock.update).toHaveBeenCalledTimes(1);
-    });
-
-    it('rejects invalid input (malformed UUID, duplicate language, missing target)', async () => {
-      // Malformed UUID
-      const badUuid = addPairedEditionSchema.safeParse({
-        pairedBookId: 'invalid',
-        title: 'Title',
-        language: 'am',
-      });
-      expect(badUuid.success).toBe(false);
-
-      // Missing target
-      const txMockNotFound = {
-        select: vi.fn(() => ({
-          from: vi.fn(() => ({
-            where: vi.fn(() => ({ limit: vi.fn(async () => []) })),
-          })),
-        })),
-      };
-      transactionMock.mockImplementation(
-        async (cb: (tx: typeof txMockNotFound) => Promise<unknown>) =>
-          cb(txMockNotFound),
-      );
-      const notFound = await addPairedEditionWithCover({
-        pairedBookId: '550e8400-e29b-41d4-a716-446655440000',
-        title: 'Title',
-        language: 'am',
-        pageCount: 200,
-      });
-      expect(notFound.ok).toBe(false);
-      if (!notFound.ok)
-        expect(notFound.errors[0].code).toBe('TARGET_BOOK_NOT_FOUND');
     });
   });
 
@@ -432,7 +274,11 @@ describe('Comprehensive QA Test Suite - EMFS Catalog', () => {
         select: vi.fn(),
       };
       txMock.select
-        .mockReturnValueOnce({ from: vi.fn(async () => [{ maxSlot: 5 }]) })
+        .mockReturnValueOnce({
+          from: vi.fn(() => ({
+            where: vi.fn(async () => [{ maxSlot: 5 }]),
+          })),
+        })
         .mockReturnValueOnce({
           from: vi.fn(() => ({
             where: vi.fn(() => ({ limit: vi.fn(async () => [{ id: 'b2' }]) })),
@@ -453,12 +299,11 @@ describe('Comprehensive QA Test Suite - EMFS Catalog', () => {
       const result = await reorderCatalogSlots({ fromSlot: 2, toSlot: 4 });
       expect(result.ok).toBe(true);
 
-      // Step 1: Park at -2
-      expect(updates[0].sequenceOrder).toBe(-2);
+      expect(updates[0].sequenceOrder).toBe(6);
       // Step 2: Shift (2..4] down
       expect(updates[1].sequenceOrder).toBeDefined();
       // Step 3: Place at 4
-      expect(updates[2].sequenceOrder).toBe(4);
+      expect(updates[3].sequenceOrder).toBe(4);
     });
 
     it('moves first slot (1 -> 3) and last slot (5 -> 1)', async () => {
@@ -470,13 +315,21 @@ describe('Comprehensive QA Test Suite - EMFS Catalog', () => {
       };
 
       txMock.select
-        .mockReturnValueOnce({ from: vi.fn(async () => [{ maxSlot: 5 }]) })
+        .mockReturnValueOnce({
+          from: vi.fn(() => ({
+            where: vi.fn(async () => [{ maxSlot: 5 }]),
+          })),
+        })
         .mockReturnValueOnce({
           from: vi.fn(() => ({
             where: vi.fn(() => ({ limit: vi.fn(async () => [{ id: 'b1' }]) })),
           })),
         })
-        .mockReturnValueOnce({ from: vi.fn(async () => [{ maxSlot: 5 }]) })
+        .mockReturnValueOnce({
+          from: vi.fn(() => ({
+            where: vi.fn(async () => [{ maxSlot: 5 }]),
+          })),
+        })
         .mockReturnValueOnce({
           from: vi.fn(() => ({
             where: vi.fn(() => ({ limit: vi.fn(async () => [{ id: 'b5' }]) })),
@@ -504,122 +357,11 @@ describe('Comprehensive QA Test Suite - EMFS Catalog', () => {
   });
 
   /* -------------------------------------------------------------------------- */
-  /*                               4. PAGINATION                                */
-  /* -------------------------------------------------------------------------- */
-  describe('4. PAGINATION', () => {
-    it('handles first page, middle page, last page, and empty catalog', async () => {
-      // Empty catalog
-      selectMock.mockReturnValueOnce({
-        from: vi.fn(async () => [{ totalBooks: 0, totalSlots: 0 }]),
-      });
-      const empty = await getCatalog({ page: 1, limit: 10 });
-      expect(empty.ok).toBe(true);
-      if (empty.ok) {
-        expect(empty.data.pagination.totalSlots).toBe(0);
-        expect(empty.data.pagination.totalPages).toBe(1);
-      }
-
-      // Middle page (page 2 of 3)
-      selectMock.mockReturnValueOnce({
-        from: vi.fn(async () => [{ totalBooks: 6, totalSlots: 6 }]),
-      });
-      selectDistinctMock.mockReturnValueOnce({
-        from: vi.fn(() => ({
-          orderBy: vi.fn(() => ({
-            limit: vi.fn(() => ({
-              offset: vi.fn(async () => [
-                { sequenceOrder: 3 },
-                { sequenceOrder: 4 },
-              ]),
-            })),
-          })),
-        })),
-      });
-      findManyMock.mockResolvedValueOnce([
-        {
-          id: 'b3',
-          sequenceOrder: 3,
-          language: 'en',
-          pairedBookId: null,
-          tasks: [],
-        },
-        {
-          id: 'b4',
-          sequenceOrder: 4,
-          language: 'en',
-          pairedBookId: null,
-          tasks: [],
-        },
-      ]);
-
-      const middle = await getCatalog({ page: 2, limit: 2 });
-      expect(middle.ok).toBe(true);
-      if (middle.ok) {
-        expect(middle.data.pagination.hasPrevPage).toBe(true);
-        expect(middle.data.pagination.hasNextPage).toBe(true);
-        expect(middle.data.pagination.page).toBe(2);
-      }
-    });
-
-    it('maintains stable ordering and paired editions grouping', async () => {
-      selectMock.mockReturnValueOnce({
-        from: vi.fn(async () => [{ totalBooks: 2, totalSlots: 1 }]),
-      });
-      selectDistinctMock.mockReturnValueOnce({
-        from: vi.fn(() => ({
-          orderBy: vi.fn(() => ({
-            limit: vi.fn(() => ({
-              offset: vi.fn(async () => [{ sequenceOrder: 1 }]),
-            })),
-          })),
-        })),
-      });
-      findManyMock.mockResolvedValueOnce([
-        {
-          id: 'b1-am',
-          title: 'Amharic',
-          sequenceOrder: 1,
-          language: 'am',
-          tasks: [],
-        },
-        {
-          id: 'b1-en',
-          title: 'English',
-          sequenceOrder: 1,
-          language: 'en',
-          tasks: [],
-        },
-      ]);
-
-      const result = await getCatalog({ page: 1, limit: 10 });
-      expect(result.ok).toBe(true);
-      if (result.ok) {
-        expect(result.data.slots[0].editions).toHaveLength(2);
-        expect(result.data.slots[0].editions[0].language).toBe('am');
-        expect(result.data.slots[0].editions[1].language).toBe('en');
-      }
-    });
-  });
-
-  /* -------------------------------------------------------------------------- */
-  /*                             5. FAILURE TESTING                             */
+  /*                             4. FAILURE TESTING                             */
   /* -------------------------------------------------------------------------- */
   describe('5. FAILURE TESTING & ORPHAN CLEANUP', () => {
     it('cleans up orphaned Cloudinary cover when DB insert fails', async () => {
-      selectMock.mockImplementation(() => ({
-        from: vi.fn(() => {
-          const rows: Array<Record<string, unknown>> = [];
-          return Object.assign(Promise.resolve(rows), {
-            where: vi.fn(() => ({ limit: vi.fn(async () => rows) })),
-          });
-        }),
-      }));
-
-      insertMock.mockReturnValue({
-        values: vi.fn(() => {
-          throw new Error('DB connection lost');
-        }),
-      });
+      mockBookCreateTransaction(0, 'unused', new Error('DB connection lost'));
 
       const validPng = await sharp({
         create: {
@@ -635,7 +377,6 @@ describe('Comprehensive QA Test Suite - EMFS Catalog', () => {
       await expect(
         createBookWithCover({
           title: 'Failed Book',
-          language: 'en',
           pageCount: 200,
           cover: { body: new Uint8Array(validPng), declaredType: 'image/png' },
         }),

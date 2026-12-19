@@ -71,12 +71,11 @@ export const curriculumTaskSchema = z.object({
     .enum(['true', 'false'])
     .optional()
     .transform((value) => value === 'true'),
-  intent: z.enum(['draft', 'schedule']).optional(),
 });
 
 export const manageTaskSchema = z.object({
   batchId: z.string().uuid(),
   paceGroupId: z.string().uuid(),
   taskId: z.string().uuid(),
-  intent: z.enum(['cancel', 'retry']),
+  intent: z.enum(['retry', 'publish_now']),
 });

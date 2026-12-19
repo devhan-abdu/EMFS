@@ -11,10 +11,6 @@ import {
   nextRange,
   resolveTaskSource,
 } from '@/lib/curriculum/task-engine';
-import {
-  canPublish,
-  PACE_WORKSPACE_TABS,
-} from '@/lib/curriculum/workspace-rules';
 
 describe('pace workspace task rules', () => {
   it('calculates one-based page ranges and clamps the final range', () => {
@@ -96,23 +92,5 @@ describe('pace workspace member activity rules', () => {
       possible: 0,
       percent: 0,
     });
-  });
-});
-
-describe('pace workspace permissions and navigation', () => {
-  it('limits publishing by role without a separate assignment duty', () => {
-    expect(canPublish('pace_admin')).toBe(true);
-    expect(canPublish('batch_admin')).toBe(false);
-    expect(canPublish('super_admin')).toBe(true);
-  });
-
-  it('shows the same pace workspace tabs regardless of duty assignments', () => {
-    expect(PACE_WORKSPACE_TABS).toEqual([
-      { id: 'overview', label: 'Overview' },
-      { id: 'daily-tasks', label: 'Daily Tasks' },
-      { id: 'members', label: 'Members' },
-      { id: 'attendance', label: 'Attendance' },
-      { id: 'progress', label: 'Progress' },
-    ]);
   });
 });

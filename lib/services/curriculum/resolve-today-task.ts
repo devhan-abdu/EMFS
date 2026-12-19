@@ -3,7 +3,6 @@ import { db } from '@/db';
 import {
   batchDailyTasks,
   books,
-  curriculumStepEditions,
   curriculumSteps,
   paceGroups,
 } from '@/db/schema';
@@ -19,16 +18,11 @@ export async function resolveTodayTask(paceGroupId: string) {
   }
 
   const book = await db.query.books.findFirst({
-    where: and(
-      eq(books.catalogSlotId, group.activeCatalogSlotId),
-      eq(books.language, 'en'),
-    ),
+    where: eq(books.catalogSlotId, group.activeCatalogSlotId),
   });
 
   if (!book) {
-    throw new Error(
-      'English edition for the active catalog slot is not configured',
-    );
+    throw new Error('Book for the active catalog slot is not configured');
   }
 
   const lastTask = await db.query.batchDailyTasks.findFirst({
@@ -44,19 +38,6 @@ export async function resolveTodayTask(paceGroupId: string) {
         where: eq(curriculumSteps.id, lastTask.curriculumStepId),
       })
     : null;
-
-  const lastStepEdition =
-    lastStep &&
-    lastStep.catalogSlotId === group.activeCatalogSlotId &&
-    lastStep.paceSize === group.maxPages
-      ? await db.query.curriculumStepEditions.findFirst({
-          where: and(
-            eq(curriculumStepEditions.curriculumStepId, lastStep.id),
-            eq(curriculumStepEditions.bookId, book.id),
-          ),
-          columns: { endPage: true },
-        })
-      : null;
 
   const nextStepNumber =
     lastStep &&
@@ -78,38 +59,28 @@ export async function resolveTodayTask(paceGroupId: string) {
     lastStep &&
     lastStep.catalogSlotId === group.activeCatalogSlotId &&
     lastStep.paceSize === group.maxPages
-      ? (lastStepEdition?.endPage ?? (nextStepNumber - 1) * group.maxPages)
+      ? lastStep.endPage
       : 0;
 
   if (bankStep) {
-    const stepEdition = await db.query.curriculumStepEditions.findFirst({
-      where: and(
-        eq(curriculumStepEditions.curriculumStepId, bankStep.id),
-        eq(curriculumStepEditions.bookId, book.id),
-      ),
-    });
+    const stepPages = bankStep.endPage - bankStep.startPage + 1;
+    const isFinalPartialRange =
+      book.pageCount !== null && bankStep.endPage === book.pageCount;
+    const isWithinPaceBounds =
+      stepPages <= group.maxPages &&
+      (stepPages >= group.minPages || isFinalPartialRange);
 
-    if (stepEdition) {
-      const stepPages = stepEdition.endPage - stepEdition.startPage + 1;
-      const isFinalPartialRange =
-        book.pageCount !== null && stepEdition.endPage === book.pageCount;
-      const isWithinPaceBounds =
-        stepPages <= group.maxPages &&
-        (stepPages >= group.minPages || isFinalPartialRange);
-
-      if (stepEdition.startPage === cursor + 1 && isWithinPaceBounds) {
-        return {
-          isPioneer: false,
-          stepNumber: nextStepNumber,
-          book,
-          step: bankStep,
-          range: {
-            startPage: stepEdition.startPage,
-            endPage: stepEdition.endPage,
-          },
-          stepEdition,
-        };
-      }
+    if (bankStep.startPage === cursor + 1 && isWithinPaceBounds) {
+      return {
+        isPioneer: false,
+        stepNumber: nextStepNumber,
+        book,
+        step: bankStep,
+        range: {
+          startPage: bankStep.startPage,
+          endPage: bankStep.endPage,
+        },
+      };
     }
   }
 

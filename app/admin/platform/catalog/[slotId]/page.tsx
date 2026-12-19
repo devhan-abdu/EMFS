@@ -28,7 +28,7 @@ export default async function CatalogSlotPage({
   if (!catalog) notFound();
 
   return (
-    <div className="space-y-8">
+    <div className="w-full max-w-full overflow-hidden space-y-8">
       <Link
         href="/admin/platform/catalog"
         className="inline-flex items-center gap-2 text-sm text-muted-foreground transition-colors hover:text-foreground"
@@ -37,23 +37,25 @@ export default async function CatalogSlotPage({
         Back to catalog
       </Link>
 
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
+      <div className="flex flex-col gap-4 min-w-0 sm:flex-row sm:items-center">
         <BookCoverThumb
           coverUrl={catalog.book.coverUrl}
           title={catalog.book.title}
           seed={catalog.book.id}
           sizes="96px"
-          className="h-28 w-20 rounded-lg"
+          className="h-28 w-20 shrink-0 rounded-lg"
         />
-        <PageHeader
-          eyebrow={`Catalog slot ${catalog.slot}`}
-          title={catalog.book.title}
-          description={`${catalog.book.author ?? 'Unknown author'} · ${
-            catalog.book.pageCount
-              ? `${catalog.book.pageCount} pages`
-              : 'Page count not set'
-          }`}
-        />
+        <div className="min-w-0 flex-1">
+          <PageHeader
+            eyebrow={`Catalog slot ${catalog.slot}`}
+            title={catalog.book.title}
+            description={`${catalog.book.author ?? 'Unknown author'} · ${
+              catalog.book.pageCount
+                ? `${catalog.book.pageCount} pages`
+                : 'Page count not set'
+            }`}
+          />
+        </div>
       </div>
 
       <CatalogBankViewer catalog={catalog} />
