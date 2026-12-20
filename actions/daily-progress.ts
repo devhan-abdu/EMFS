@@ -1,5 +1,7 @@
 'use server';
 
+import { revalidatePath } from 'next/cache';
+
 import { requireTelegramSession, AuthzError } from '@/lib/auth/authorize';
 import { toggleDailyProgressInputSchema } from '@/lib/validations/daily-progress';
 import {
@@ -66,6 +68,11 @@ export async function toggleDailyProgressAction(
       status: parsed.data.status,
       localDate: parsed.data.localDate,
     });
+
+    revalidatePath('/me');
+    revalidatePath('/me/today');
+    revalidatePath('/me/progress');
+    revalidatePath('/me/books');
 
     return {
       ok: true,
