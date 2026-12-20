@@ -12,6 +12,7 @@ import {
   paceGroups,
   waitlist,
 } from '@/db/schema';
+import { productDateKey } from '@/lib/curriculum/schedule';
 import { formatDateKey } from '@/lib/services/daily-progress';
 
 export type MemberScheduleState =
@@ -159,7 +160,7 @@ export async function getMemberHomeState(
   const paceGroup = activePaceGroup;
   const todayKey = referenceDate
     ? formatDateKey(referenceDate)
-    : formatDateKey(new Date());
+    : productDateKey(new Date());
 
   let schedule: MemberScheduleState;
 

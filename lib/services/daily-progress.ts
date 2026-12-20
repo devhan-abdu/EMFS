@@ -10,6 +10,7 @@ import {
   books,
   dailyProgress,
 } from '@/db/schema';
+import { productDateKey } from '@/lib/curriculum/schedule';
 import type { DbOrTx } from '@/lib/services/membership';
 import { requireSession } from '@/lib/auth/authorize';
 import type { CurrentUser } from '@/lib/auth/session';
@@ -228,7 +229,7 @@ export async function validateDailyProgressEligibility(
 
   const localDate = referenceLocalDate
     ? formatDateKey(referenceLocalDate)
-    : formatDateKey(new Date());
+    : productDateKey(new Date());
 
   // 1. Resolve active batch membership
   const { batch } = await getMemberActiveBatch(profileId, executor);
