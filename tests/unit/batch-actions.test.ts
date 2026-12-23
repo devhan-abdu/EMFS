@@ -3,7 +3,7 @@ import { redirect } from 'next/navigation';
 import { createBatchAction } from '@/actions/batch';
 import * as authorizeModule from '@/lib/auth/authorize';
 import * as batchService from '@/lib/services/batches/batch';
-import { updateBatchCadenceSchema } from '@/lib/validations/batch-settings';
+import { updateScheduleSettingsSchema } from '@/lib/validations/batch-settings';
 
 vi.mock('next/navigation', () => ({
   redirect: vi.fn(),
@@ -62,17 +62,17 @@ describe('Batch Server Actions - Authorization & Execution', () => {
     },
   };
 
-  it('accepts weekday selections and derives the reading cadence from selected reading days', () => {
-    const parsed = updateBatchCadenceSchema.parse({
+  it('accepts valid readingDays, non-overlapping attendanceDay, and attendanceTime', () => {
+    const parsed = updateScheduleSettingsSchema.parse({
       batchId: 'b0eebc99-9c0b-4ef8-bb6d-6bb9bd380a22',
-      readingDaysPerWeek: '3',
-      readingDays: ['mon', 'wed', 'fri'],
-      attendanceDays: ['tue', 'thu'],
+      readingDays: [1, 3, 5],
+      attendanceDay: 6,
+      attendanceTime: '19:00',
     });
 
-    expect(parsed.readingDaysPerWeek).toBe(3);
-    expect(parsed.readingDays).toEqual(['mon', 'wed', 'fri']);
-    expect(parsed.attendanceDays).toEqual(['tue', 'thu']);
+    expect(parsed.readingDays).toEqual([1, 3, 5]);
+    expect(parsed.attendanceDay).toBe(6);
+    expect(parsed.attendanceTime).toBe('19:00');
   });
 
   it('permits Super Admin to create a batch from FormData and returns the created batch', async () => {
@@ -88,7 +88,9 @@ describe('Batch Server Actions - Authorization & Execution', () => {
       registrationOpen: false,
       autoApprove: true,
       startDate: '2099-01-15',
-      readingDaysPerWeek: 6,
+      readingDays: [1, 2, 3, 4, 5],
+      attendanceDay: 6,
+      attendanceTime: '20:00',
       createdBy: superAdminProfileId,
       createdAt: new Date(),
       updatedAt: new Date(),
@@ -104,7 +106,13 @@ describe('Batch Server Actions - Authorization & Execution', () => {
     formData.append('maxMembers', '50');
     formData.append('paceGroupCount', '1');
     formData.append('startDate', '2099-01-15');
-    formData.append('readingDaysPerWeek', '6');
+    formData.append('readingDays', '1');
+    formData.append('readingDays', '2');
+    formData.append('readingDays', '3');
+    formData.append('readingDays', '4');
+    formData.append('readingDays', '5');
+    formData.append('attendanceDay', '6');
+    formData.append('attendanceTime', '20:00');
     formData.append('telegramTopicSyncMode', 'managed');
 
     const result = await createBatchAction(null, formData);
@@ -116,7 +124,9 @@ describe('Batch Server Actions - Authorization & Execution', () => {
         name: 'New Batch 2026',
         maxMembers: 50,
         paceGroupCount: 1,
-        readingDaysPerWeek: 6,
+        readingDays: [1, 2, 3, 4, 5],
+        attendanceDay: 6,
+        attendanceTime: '20:00',
       }),
     );
     expect(result).toMatchObject({
@@ -142,7 +152,9 @@ describe('Batch Server Actions - Authorization & Execution', () => {
       registrationOpen: false,
       autoApprove: true,
       startDate: '2099-01-15',
-      readingDaysPerWeek: 6,
+      readingDays: [1, 2, 3, 4, 5],
+      attendanceDay: 6,
+      attendanceTime: '20:00',
       createdBy: superAdminProfileId,
       createdAt: new Date(),
       updatedAt: new Date(),
@@ -158,7 +170,13 @@ describe('Batch Server Actions - Authorization & Execution', () => {
     formData.append('maxMembers', '50');
     formData.append('paceGroupCount', '1');
     formData.append('startDate', '2099-01-15');
-    formData.append('readingDaysPerWeek', '6');
+    formData.append('readingDays', '1');
+    formData.append('readingDays', '2');
+    formData.append('readingDays', '3');
+    formData.append('readingDays', '4');
+    formData.append('readingDays', '5');
+    formData.append('attendanceDay', '6');
+    formData.append('attendanceTime', '20:00');
     formData.append('telegramTopicSyncMode', 'managed');
     formData.append('registrationOpen', 'true');
 
@@ -182,7 +200,9 @@ describe('Batch Server Actions - Authorization & Execution', () => {
       registrationOpen: false,
       autoApprove: true,
       startDate: '2099-01-15',
-      readingDaysPerWeek: 6,
+      readingDays: [1, 2, 3, 4, 5],
+      attendanceDay: 6,
+      attendanceTime: '20:00',
       createdBy: superAdminProfileId,
       createdAt: new Date(),
       updatedAt: new Date(),
@@ -198,7 +218,13 @@ describe('Batch Server Actions - Authorization & Execution', () => {
     formData.append('maxMembers', '80');
     formData.append('paceGroupCount', '2');
     formData.append('startDate', '2099-01-15');
-    formData.append('readingDaysPerWeek', '6');
+    formData.append('readingDays', '1');
+    formData.append('readingDays', '2');
+    formData.append('readingDays', '3');
+    formData.append('readingDays', '4');
+    formData.append('readingDays', '5');
+    formData.append('attendanceDay', '6');
+    formData.append('attendanceTime', '20:00');
     formData.append('telegramTopicSyncMode', 'managed');
 
     const result = await createBatchAction(null, formData);
@@ -209,7 +235,9 @@ describe('Batch Server Actions - Authorization & Execution', () => {
         name: 'Object Batch 2026',
         maxMembers: 80,
         paceGroupCount: 2,
-        readingDaysPerWeek: 6,
+        readingDays: [1, 2, 3, 4, 5],
+        attendanceDay: 6,
+        attendanceTime: '20:00',
       }),
     );
     expect(result).toMatchObject({
@@ -236,7 +264,9 @@ describe('Batch Server Actions - Authorization & Execution', () => {
         registrationOpen: false,
         autoApprove: true,
         startDate: '2099-01-15',
-        readingDaysPerWeek: 6,
+        readingDays: [1, 2, 3, 4, 5],
+        attendanceDay: 6,
+        attendanceTime: '20:00',
         telegramTopicSyncMode: 'manual',
         createdBy: superAdminProfileId,
         createdAt: new Date(),
@@ -250,7 +280,13 @@ describe('Batch Server Actions - Authorization & Execution', () => {
     formData.append('maxMembers', '50');
     formData.append('paceGroupCount', '1');
     formData.append('startDate', '2099-01-15');
-    formData.append('readingDaysPerWeek', '6');
+    formData.append('readingDays', '1');
+    formData.append('readingDays', '2');
+    formData.append('readingDays', '3');
+    formData.append('readingDays', '4');
+    formData.append('readingDays', '5');
+    formData.append('attendanceDay', '6');
+    formData.append('attendanceTime', '20:00');
     formData.append('telegramTopicSyncMode', 'manual');
 
     const result = await createBatchAction(null, formData);
@@ -275,7 +311,13 @@ describe('Batch Server Actions - Authorization & Execution', () => {
     formData.append('maxMembers', '50');
     formData.append('paceGroupCount', '1');
     formData.append('startDate', '2099-01-15');
-    formData.append('readingDaysPerWeek', '6');
+    formData.append('readingDays', '1');
+    formData.append('readingDays', '2');
+    formData.append('readingDays', '3');
+    formData.append('readingDays', '4');
+    formData.append('readingDays', '5');
+    formData.append('attendanceDay', '6');
+    formData.append('attendanceTime', '20:00');
     formData.append('telegramTopicSyncMode', 'managed');
 
     await expect(createBatchAction(null, formData)).rejects.toThrow(
@@ -296,7 +338,7 @@ describe('Batch Server Actions - Authorization & Execution', () => {
     formData.append('maxMembers', '-5'); // Negative max members
     formData.append('paceGroupCount', '-1'); // Negative values are invalid
     formData.append('startDate', 'invalid');
-    formData.append('readingDaysPerWeek', '10'); // > 7
+    formData.append('attendanceDay', '1'); // conflicts with readingDays or empty readingDays
     formData.append('telegramTopicSyncMode', 'managed');
 
     const res = await createBatchAction(null, formData);
@@ -306,7 +348,7 @@ describe('Batch Server Actions - Authorization & Execution', () => {
       expect(res.errors.fieldErrors).toHaveProperty('maxMembers');
       expect(res.errors.fieldErrors).toHaveProperty('paceGroupCount');
       expect(res.errors.fieldErrors).toHaveProperty('startDate');
-      expect(res.errors.fieldErrors).toHaveProperty('readingDaysPerWeek');
+      expect(res.errors.fieldErrors).toHaveProperty('readingDays');
     }
     expect(batchService.createBatch).not.toHaveBeenCalled();
     expect(redirect).not.toHaveBeenCalled();
@@ -329,7 +371,13 @@ describe('Batch Server Actions - Authorization & Execution', () => {
     formData.append('maxMembers', '50');
     formData.append('paceGroupCount', '1');
     formData.append('startDate', '2099-01-15');
-    formData.append('readingDaysPerWeek', '6');
+    formData.append('readingDays', '1');
+    formData.append('readingDays', '2');
+    formData.append('readingDays', '3');
+    formData.append('readingDays', '4');
+    formData.append('readingDays', '5');
+    formData.append('attendanceDay', '6');
+    formData.append('attendanceTime', '20:00');
     formData.append('telegramTopicSyncMode', 'managed');
     formData.append('adminIds', '11111111-1111-4111-8111-111111111111');
 

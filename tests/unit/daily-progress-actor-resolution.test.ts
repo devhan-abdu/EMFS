@@ -124,7 +124,8 @@ describe('Daily Progress - Secure Actor Resolution & Invariant Enforcement', () 
       id: validBatchId,
       name: 'Batch Alpha',
       startDate: '2026-01-15',
-      readingDaysPerWeek: 6,
+      readingDays: [1, 2, 3, 4, 5, 6],
+      attendanceDay: 0,
     });
     mockFindManyPaceGroupMemberships.mockResolvedValue([
       {

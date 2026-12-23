@@ -12,6 +12,7 @@ const eslintConfig = defineConfig([
     'out/**',
     'build/**',
     'next-env.d.ts',
+    '.gitnexus/**',
     'docs/plans/member-workspace-source-and-epics/**',
   ]),
 ]);

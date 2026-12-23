@@ -58,7 +58,7 @@ export function addCalendarDays(dateStr: string, days: number): string {
 export function calculateTaskEffectiveDate(
   batchStartDate: string,
   dayNumber: number,
-  readingDaysPerWeek = 6,
+  daysPerWeek = 6,
   offsets: Array<{ effectiveFromDayNumber: number; offsetDays: number }> = [],
 ): string {
   if (dayNumber < 1) {
@@ -68,7 +68,7 @@ export function calculateTaskEffectiveDate(
     );
   }
 
-  const cadence = Math.max(1, Math.min(7, readingDaysPerWeek));
+  const cadence = Math.max(1, Math.min(7, daysPerWeek));
 
   // Step 1 is active on batchStartDate (day offset = 0).
   // For step n >= 1, we account for cadence rest days:

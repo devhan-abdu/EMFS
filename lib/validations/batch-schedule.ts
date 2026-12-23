@@ -1,10 +1,18 @@
 import { z } from 'zod';
+import {
+  attendanceDaySchema,
+  readingDaysSchema,
+  scheduleFieldsRefinement,
+} from '@/lib/validations/batch-settings';
 
-export const setBatchScheduleSchema = z.object({
-  batchId: z.string().uuid(),
-  startDate: z.coerce.date(),
-  readingDaysPerWeek: z.number().int().min(1).max(7),
-});
+export const setBatchScheduleSchema = z
+  .object({
+    batchId: z.string().uuid(),
+    startDate: z.coerce.date(),
+    readingDays: readingDaysSchema,
+    attendanceDay: attendanceDaySchema,
+  })
+  .superRefine(scheduleFieldsRefinement);
 
 export type SetBatchScheduleInput = z.infer<typeof setBatchScheduleSchema>;
 

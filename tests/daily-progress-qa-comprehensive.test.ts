@@ -167,7 +167,8 @@ describe('Daily Progress - Comprehensive QA & Security Audit Suite', () => {
         overrides?.batchStartDate !== undefined
           ? overrides.batchStartDate
           : '2026-01-15',
-      readingDaysPerWeek: 6,
+      readingDays: [1, 2, 3, 4, 5, 6],
+      attendanceDay: 0,
     });
     mockFindManyPaceGroupMemberships.mockResolvedValue([
       {
