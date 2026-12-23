@@ -37,7 +37,9 @@ export async function getBatchDetail(
     registrationOpen: batch.registrationOpen,
     autoApprove: batch.autoApprove,
     startDate: batch.startDate,
-    readingDaysPerWeek: batch.readingDaysPerWeek,
+    readingDays: batch.readingDays,
+    attendanceDay: batch.attendanceDay,
+    attendanceTime: batch.attendanceTime,
     telegramTopicSyncMode: batch.telegramTopicSyncMode,
     enrolled: Number(enrolled ?? 0),
     admins: adminRows.map((a) => ({

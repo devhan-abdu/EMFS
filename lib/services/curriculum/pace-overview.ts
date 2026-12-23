@@ -25,7 +25,7 @@ export async function getPaceGroupOverviewData(
       archived: paceGroups.archived,
       minPages: paceGroups.minPages,
       maxPages: paceGroups.maxPages,
-      readingDaysPerWeek: batches.readingDaysPerWeek,
+      readingDays: paceGroups.readingDays,
       bookTitle: books.title,
       bookAuthor: books.author,
       pageCount: books.pageCount,
@@ -121,13 +121,13 @@ export async function getPaceGroupOverviewData(
           0,
           group.pageCount - (latestPublishedStepRows[0]?.endPage ?? 0),
         );
-  const readingDaysPerWeek = Math.max(1, Math.min(7, group.readingDaysPerWeek));
+  const daysPerWeek = Math.max(1, Math.min(7, group.readingDays.length));
   const cursor = latestPublishedStepRows[0]?.endPage ?? 0;
   const daysRemaining =
     pagesRemaining === null
       ? null
       : Math.ceil(
-          (Math.ceil(pagesRemaining / group.maxPages) * 7) / readingDaysPerWeek,
+          (Math.ceil(pagesRemaining / group.maxPages) * 7) / daysPerWeek,
         );
 
   return {
