@@ -1,22 +1,36 @@
-import { redirect } from 'next/navigation';
 import type { Metadata } from 'next';
+import { redirect } from 'next/navigation';
 
 import { requireSession } from '@/lib/auth/authorize';
 import { getMemberHomeState } from '@/lib/services/progress/member-home-state';
+import {
+  listMemberReflectionBookOptions,
+  listMemberReflections,
+} from '@/lib/services/reflections';
+import { reflectionHistoryQuerySchema } from '@/lib/validations/reflections';
+import { ReflectionHistory } from '@/components/member/reflections/reflection-history';
 import { PageHeader } from '@/components/shared/page-layout';
 import { Card, CardContent } from '@/components/ui/card';
-import { ReflectionsClient } from '@/components/member/reflections-client';
 
 export const metadata: Metadata = {
   title: 'Reflections — EMFSC Book Shelf',
-  description: 'Share and read weekly reflections with your pace group.',
+  description: 'Your personal reading journal and saved reflections.',
   openGraph: {
     title: 'Reflections — EMFSC Book Shelf',
-    description: 'Weekly reflections with your EMFSC pace group.',
+    description: 'Your personal reading journal and saved reflections.',
   },
 };
 
-export default async function ReflectionsPage() {
+export default async function ReflectionsPage({
+  searchParams,
+}: {
+  searchParams: Promise<{
+    visibility?: string;
+    bookId?: string;
+    page?: string;
+    limit?: string;
+  }>;
+}) {
   let currentUser;
   try {
     currentUser = await requireSession();
@@ -47,10 +61,25 @@ export default async function ReflectionsPage() {
     redirect('/me');
   }
 
+  const resolvedParams = await searchParams;
+  const parsedQuery = reflectionHistoryQuerySchema.safeParse(resolvedParams);
+  const query = parsedQuery.success
+    ? parsedQuery.data
+    : reflectionHistoryQuerySchema.parse({});
+
+  const [history, bookOptions] = await Promise.all([
+    listMemberReflections(currentUser.profile.id, query),
+    listMemberReflectionBookOptions(currentUser.profile.id),
+  ]);
+
   return (
-    <ReflectionsClient
+    <ReflectionHistory
       batchName={state.batchName}
       paceGroupName={state.paceGroupName}
+      history={history}
+      books={bookOptions}
+      activeVisibility={query.visibility}
+      activeBookId={query.bookId}
     />
   );
 }

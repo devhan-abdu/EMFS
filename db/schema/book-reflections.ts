@@ -18,10 +18,20 @@ import { paceGroups } from './pace-groups';
 import { profiles } from './users';
 
 export const BOOK_REFLECTION_VISIBILITIES = ['public', 'private'] as const;
+export const BOOK_REFLECTION_SOURCES = ['telegram_import', 'in_app'] as const;
+
+export type BookReflectionVisibility =
+  (typeof BOOK_REFLECTION_VISIBILITIES)[number];
+export type BookReflectionSource = (typeof BOOK_REFLECTION_SOURCES)[number];
 
 export const bookReflectionVisibilityEnum = pgEnum(
   'book_reflection_visibility',
   BOOK_REFLECTION_VISIBILITIES,
+);
+
+export const bookReflectionSourceEnum = pgEnum(
+  'book_reflection_source',
+  BOOK_REFLECTION_SOURCES,
 );
 
 export const bookReflections = pgTable(
@@ -42,22 +52,27 @@ export const bookReflections = pgTable(
       .references(() => books.id, { onDelete: 'restrict' }),
     visibility: bookReflectionVisibilityEnum('visibility')
       .notNull()
-      .default('public'),
+      .default('private'),
+    source: bookReflectionSourceEnum('source')
+      .notNull()
+      .default('telegram_import'),
+    title: text('title'),
     content: text('content').notNull(),
     attendanceNumber: integer('attendance_number'),
-    telegramChatId: text('telegram_chat_id').notNull(),
+    telegramChatId: text('telegram_chat_id'),
     telegramMessageId: bigint('telegram_message_id', {
       mode: 'number',
-    }).notNull(),
+    }),
     postedAt: timestamp('posted_at').notNull(),
     createdAt: timestamp('created_at').notNull().defaultNow(),
     updatedAt: timestamp('updated_at').notNull().defaultNow(),
   },
   (table) => [
-    uniqueIndex('book_reflections_telegram_source_unique_idx').on(
-      table.telegramChatId,
-      table.telegramMessageId,
-    ),
+    uniqueIndex('book_reflections_telegram_source_unique_idx')
+      .on(table.telegramChatId, table.telegramMessageId)
+      .where(
+        sql`${table.telegramChatId} IS NOT NULL AND ${table.telegramMessageId} IS NOT NULL`,
+      ),
     uniqueIndex('book_reflections_attendance_unique_idx')
       .on(
         table.profileId,
@@ -80,6 +95,22 @@ export const bookReflections = pgTable(
     check(
       'book_reflections_attendance_number_check',
       sql`${table.attendanceNumber} IS NULL OR ${table.attendanceNumber} > 0`,
+    ),
+    check(
+      'book_reflections_telegram_source_check',
+      sql`(${table.source} = 'telegram_import' AND ${table.telegramChatId} IS NOT NULL AND ${table.telegramMessageId} IS NOT NULL) OR (${table.source} = 'in_app' AND ${table.telegramChatId} IS NULL AND ${table.telegramMessageId} IS NULL)`,
+    ),
+    check(
+      'book_reflections_in_app_title_check',
+      sql`${table.source} <> 'in_app' OR (${table.title} IS NOT NULL AND btrim(${table.title}) <> '')`,
+    ),
+    check(
+      'book_reflections_in_app_attendance_null_check',
+      sql`${table.source} <> 'in_app' OR ${table.attendanceNumber} IS NULL`,
+    ),
+    check(
+      'book_reflections_telegram_import_public_check',
+      sql`${table.source} <> 'telegram_import' OR ${table.visibility} = 'public'`,
     ),
   ],
 );
