@@ -7,7 +7,7 @@ describe('buildCatalogSequence', () => {
     const result = buildCatalogSequence({
       batch: {
         startDate: '2026-01-01',
-        readingDaysPerWeek: 7,
+        readingDays: [0, 1, 2, 3, 4, 5, 6],
       },
       groups: [
         {
@@ -55,7 +55,7 @@ describe('buildCatalogSequence', () => {
     const result = buildCatalogSequence({
       batch: {
         startDate: '2026-01-01',
-        readingDaysPerWeek: 6,
+        readingDays: [1, 2, 3, 4, 5, 6],
       },
       groups: [{ id: 'group', name: '20 pages', minPages: 20, maxPages: 20 }],
       slots: [
@@ -71,7 +71,7 @@ describe('buildCatalogSequence', () => {
     const withoutStartDate = buildCatalogSequence({
       batch: {
         startDate: null,
-        readingDaysPerWeek: 6,
+        readingDays: [1, 2, 3, 4, 5, 6],
       },
       groups: [{ id: 'group', name: '20 pages', minPages: 20, maxPages: 20 }],
       slots: [{ slot: 1, title: 'Known length', pageCount: 50 }],

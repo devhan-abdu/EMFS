@@ -1,5 +1,5 @@
 {
-  "id": "cc5257c5-7a4f-4378-a573-0e9fe40a336e",
+  "id": "156b8e6d-0283-492e-8866-92ce14c19e6c",
   "prevId": "3e3bf348-e249-48c8-ace7-7191ebba4a39",
   "version": "7",
   "dialect": "postgresql",
@@ -542,12 +542,24 @@
           "primaryKey": false,
           "notNull": false
         },
-        "reading_days_per_week": {
-          "name": "reading_days_per_week",
+        "reading_days": {
+          "name": "reading_days",
+          "type": "integer[]",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "attendance_day": {
+          "name": "attendance_day",
           "type": "integer",
           "primaryKey": false,
+          "notNull": true
+        },
+        "attendance_time": {
+          "name": "attendance_time",
+          "type": "text",
+          "primaryKey": false,
           "notNull": true,
-          "default": 6
+          "default": "'20:00'"
         },
         "telegram_topic_sync_mode": {
           "name": "telegram_topic_sync_mode",
@@ -804,6 +816,25 @@
           "type": "integer",
           "primaryKey": false,
           "notNull": true
+        },
+        "reading_days": {
+          "name": "reading_days",
+          "type": "integer[]",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "attendance_day": {
+          "name": "attendance_day",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "attendance_time": {
+          "name": "attendance_time",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'20:00'"
         },
         "active_catalog_slot_id": {
           "name": "active_catalog_slot_id",
@@ -2971,21 +3002,7 @@
           "typeSchema": "public",
           "primaryKey": false,
           "notNull": true,
-          "default": "'private'"
-        },
-        "source": {
-          "name": "source",
-          "type": "book_reflection_source",
-          "typeSchema": "public",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'telegram_import'"
-        },
-        "title": {
-          "name": "title",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
+          "default": "'public'"
         },
         "content": {
           "name": "content",
@@ -3003,13 +3020,13 @@
           "name": "telegram_chat_id",
           "type": "text",
           "primaryKey": false,
-          "notNull": false
+          "notNull": true
         },
         "telegram_message_id": {
           "name": "telegram_message_id",
           "type": "bigint",
           "primaryKey": false,
-          "notNull": false
+          "notNull": true
         },
         "posted_at": {
           "name": "posted_at",
@@ -3050,7 +3067,6 @@
             }
           ],
           "isUnique": true,
-          "where": "\"book_reflections\".\"telegram_chat_id\" IS NOT NULL AND \"book_reflections\".\"telegram_message_id\" IS NOT NULL",
           "concurrently": false,
           "method": "btree",
           "with": {}
@@ -3199,22 +3215,6 @@
         "book_reflections_attendance_number_check": {
           "name": "book_reflections_attendance_number_check",
           "value": "\"book_reflections\".\"attendance_number\" IS NULL OR \"book_reflections\".\"attendance_number\" > 0"
-        },
-        "book_reflections_telegram_source_check": {
-          "name": "book_reflections_telegram_source_check",
-          "value": "(\"book_reflections\".\"source\" = 'telegram_import' AND \"book_reflections\".\"telegram_chat_id\" IS NOT NULL AND \"book_reflections\".\"telegram_message_id\" IS NOT NULL) OR (\"book_reflections\".\"source\" = 'in_app' AND \"book_reflections\".\"telegram_chat_id\" IS NULL AND \"book_reflections\".\"telegram_message_id\" IS NULL)"
-        },
-        "book_reflections_in_app_title_check": {
-          "name": "book_reflections_in_app_title_check",
-          "value": "\"book_reflections\".\"source\" <> 'in_app' OR (\"book_reflections\".\"title\" IS NOT NULL AND btrim(\"book_reflections\".\"title\") <> '')"
-        },
-        "book_reflections_in_app_attendance_null_check": {
-          "name": "book_reflections_in_app_attendance_null_check",
-          "value": "\"book_reflections\".\"source\" <> 'in_app' OR \"book_reflections\".\"attendance_number\" IS NULL"
-        },
-        "book_reflections_telegram_import_public_check": {
-          "name": "book_reflections_telegram_import_public_check",
-          "value": "\"book_reflections\".\"source\" <> 'telegram_import' OR \"book_reflections\".\"visibility\" = 'public'"
         }
       },
       "isRLSEnabled": false
@@ -4594,14 +4594,6 @@
         "10",
         "20",
         "40"
-      ]
-    },
-    "public.book_reflection_source": {
-      "name": "book_reflection_source",
-      "schema": "public",
-      "values": [
-        "telegram_import",
-        "in_app"
       ]
     },
     "public.book_reflection_visibility": {

@@ -1,17 +1,9 @@
-import { CalendarDays, Plus, Users } from 'lucide-react';
+import { BookOpen, CalendarDays, Layers, Plus, Users } from 'lucide-react';
 import Link from 'next/link';
 import { PageHeader } from '@/components/shared/page-layout';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Progress } from '@/components/ui/progress';
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@/components/ui/table';
 import { getAdminBatches } from '@/lib/services/workspace/platform-overview';
 import { requireSuperAdmin } from '@/lib/auth/authorize';
 
@@ -76,14 +68,21 @@ export default async function BatchesPage() {
                 <div className="flex flex-wrap gap-4 text-xs text-muted-foreground">
                   <span className="flex items-center gap-2">
                     <Users className="size-4" />
-                    {batch.enrolled}/{batch.maxMembers} · {batch.paceGroupCount}{' '}
-                    pace groups
+                    {batch.enrolled}/{batch.maxMembers}
                   </span>
 
                   <span className="flex items-center gap-2">
+                    <Layers className="size-4" />
+                    {batch.paceGroupCount} pace groups
+                  </span>
+                  <span className="flex items-center gap-2">
                     <CalendarDays className="size-4" />
-                    {batch.startDate ?? 'Not set'} · {batch.readingDaysPerWeek}{' '}
-                    days/wk
+                    {batch.startDate ?? 'Not set'}
+                  </span>
+
+                  <span className="flex items-center gap-2">
+                    <BookOpen className="size-4" />
+                    {batch.readingDays.length} days/wk
                   </span>
                 </div>
               </CardContent>

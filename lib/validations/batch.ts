@@ -1,5 +1,14 @@
 import { z } from 'zod';
 import { TELEGRAM_TOPIC_SYNC_MODES } from '@/db/schema/telegram-topic-sync-mode';
+import {
+  attendanceDaySchema,
+  attendanceTimeSchema,
+  DEFAULT_ATTENDANCE_DAY,
+  DEFAULT_ATTENDANCE_TIME,
+  DEFAULT_READING_DAYS,
+  readingDaysSchema,
+  scheduleFieldsRefinement,
+} from '@/lib/validations/batch-settings';
 
 export const createBatchSchema = z
   .object({
@@ -21,12 +30,11 @@ export const createBatchSchema = z
       message: 'Invalid start date',
     }),
 
-    readingDaysPerWeek: z
-      .number({ message: 'Reading days per week must be a number' })
-      .int('Reading days per week must be an integer')
-      .min(1, 'Reading days per week must be between 1 and 7')
-      .max(7, 'Reading days per week must be between 1 and 7')
-      .default(6),
+    readingDays: readingDaysSchema.default([...DEFAULT_READING_DAYS]),
+
+    attendanceDay: attendanceDaySchema.default(DEFAULT_ATTENDANCE_DAY),
+
+    attendanceTime: attendanceTimeSchema.default(DEFAULT_ATTENDANCE_TIME),
 
     telegramTopicSyncMode: z.enum(TELEGRAM_TOPIC_SYNC_MODES, {
       message: 'Select a Telegram connection option',
@@ -37,6 +45,7 @@ export const createBatchSchema = z
       .min(1, 'At least 1 batch admin is required')
       .optional(),
   })
+  .superRefine(scheduleFieldsRefinement)
   .refine(
     (data) => {
       if (data.id) return true;
@@ -63,7 +72,9 @@ export type BatchDetail = {
   autoApprove: boolean;
   registrationOpen: boolean;
   startDate: string | null;
-  readingDaysPerWeek: number;
+  readingDays: number[];
+  attendanceDay: number;
+  attendanceTime: string;
   telegramTopicSyncMode: (typeof TELEGRAM_TOPIC_SYNC_MODES)[number];
   enrolled: number;
   admins: Admins[];
