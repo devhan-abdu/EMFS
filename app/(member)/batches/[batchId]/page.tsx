@@ -107,7 +107,7 @@ export default async function BatchDetailPage({ params }: PageProps) {
                 Daily Rhythm
               </p>
               <p className="font-display text-lg font-semibold text-foreground">
-                {batch.readingDaysPerWeek} days a week
+                {batch.readingDays.length} days a week
               </p>
             </CardContent>
           </Card>

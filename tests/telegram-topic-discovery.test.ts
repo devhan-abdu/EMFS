@@ -116,7 +116,15 @@ describe('createPaceGroupForDiscoveredTopic', () => {
       },
       selects: [
         [],
-        [{ id: BATCH_ID, paceGroupCount: 3 }],
+        [
+          {
+            id: BATCH_ID,
+            paceGroupCount: 3,
+            readingDays: [1, 2, 3, 4, 5],
+            attendanceDay: 6,
+            attendanceTime: '19:30',
+          },
+        ],
         [],
         [{ id: 'initial-slot' }],
         [{ id: 'initial-book' }],
@@ -152,6 +160,15 @@ describe('createPaceGroupForDiscoveredTopic', () => {
       minPages: 10,
       maxPages: 10,
     });
+    expect(executor.inserted).toContainEqual(
+      expect.objectContaining({
+        batchId: BATCH_ID,
+        name: 'Reading 10',
+        readingDays: [1, 2, 3, 4, 5],
+        attendanceDay: 6,
+        attendanceTime: '19:30',
+      }),
+    );
     expect(executor.inserted).toContainEqual({
       telegramChatId: CHAT_ROW_ID,
       messageThreadId: 12,

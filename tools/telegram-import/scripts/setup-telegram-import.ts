@@ -294,7 +294,9 @@ async function applySetup(
             registrationOpen: false,
             autoApprove: true,
             startDate: null,
-            readingDaysPerWeek: 6,
+            readingDays: [1, 2, 3, 4, 5, 6],
+            attendanceDay: 0,
+            attendanceTime: '20:00',
             telegramTopicSyncMode: 'manual',
             createdBy: profileId,
           })
