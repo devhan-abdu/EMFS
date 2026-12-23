@@ -146,8 +146,7 @@ describe('Daily Progress - Active Membership Resolution', () => {
       id: 'batch-1',
       name: 'Batch Alpha',
       startDate: '2026-01-15',
-      readingDays: [1, 2, 3, 4, 5, 6],
-      attendanceDay: 0,
+      readingDaysPerWeek: 6,
     });
 
     const result = await getMemberActiveBatch('prof-1', mockTx as any);
@@ -254,8 +253,7 @@ describe('Daily Progress - validateDailyProgressEligibility', () => {
         overrides?.batchStartDate !== undefined
           ? overrides.batchStartDate
           : '2026-01-15',
-      readingDays: [1, 2, 3, 4, 5, 6],
-      attendanceDay: 0,
+      readingDaysPerWeek: 6,
     });
     mockFindManyPaceGroupMemberships.mockResolvedValue([
       {

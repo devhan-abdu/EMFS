@@ -80,13 +80,7 @@ export async function createPaceGroupInTransaction(
   }
 
   const [batch] = await tx
-    .select({
-      id: batches.id,
-      paceGroupCount: batches.paceGroupCount,
-      readingDays: batches.readingDays,
-      attendanceDay: batches.attendanceDay,
-      attendanceTime: batches.attendanceTime,
-    })
+    .select({ id: batches.id, paceGroupCount: batches.paceGroupCount })
     .from(batches)
     .where(eq(batches.id, batchId))
     .limit(1);
@@ -164,9 +158,6 @@ export async function createPaceGroupInTransaction(
         name: name.trim(),
         minPages,
         maxPages,
-        readingDays: batch.readingDays,
-        attendanceDay: batch.attendanceDay,
-        attendanceTime: batch.attendanceTime,
         activeCatalogSlotId: initialSlot.id,
       })
       .returning(PACE_GROUP_RETURNING);

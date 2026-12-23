@@ -118,9 +118,7 @@ export async function createBatch(
           registrationOpen: false,
           autoApprove: true,
           startDate: formattedStartDate,
-          readingDays: input.readingDays,
-          attendanceDay: input.attendanceDay,
-          attendanceTime: input.attendanceTime,
+          readingDaysPerWeek: input.readingDaysPerWeek,
           telegramTopicSyncMode: input.telegramTopicSyncMode,
           createdBy: creatorProfileId,
         })
@@ -225,9 +223,7 @@ export async function updateBatch(
           registrationOpen: false,
           autoApprove: true,
           startDate: formattedStartDate,
-          readingDays: input.readingDays,
-          attendanceDay: input.attendanceDay,
-          attendanceTime: input.attendanceTime,
+          readingDaysPerWeek: input.readingDaysPerWeek,
           telegramTopicSyncMode: input.telegramTopicSyncMode,
           createdBy: creatorProfileId,
         })
@@ -239,9 +235,7 @@ export async function updateBatch(
             paceGroupCount: input.paceGroupCount,
             autoApprove: true,
             startDate: formattedStartDate,
-            readingDays: input.readingDays,
-            attendanceDay: input.attendanceDay,
-            attendanceTime: input.attendanceTime,
+            readingDaysPerWeek: input.readingDaysPerWeek,
             telegramTopicSyncMode: input.telegramTopicSyncMode,
           },
         })

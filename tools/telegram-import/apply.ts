@@ -124,13 +124,7 @@ export async function applyImportPlan(
   const isUuid =
     /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
   const [batch] = await db
-    .select({
-      id: batches.id,
-      name: batches.name,
-      readingDays: batches.readingDays,
-      attendanceDay: batches.attendanceDay,
-      attendanceTime: batches.attendanceTime,
-    })
+    .select({ id: batches.id, name: batches.name })
     .from(batches)
     .where(
       isUuid.test(config.batch)
@@ -386,9 +380,6 @@ export async function applyImportPlan(
               name: topic.paceGroup,
               minPages: topic.minPages,
               maxPages: topic.maxPages,
-              readingDays: batch.readingDays,
-              attendanceDay: batch.attendanceDay,
-              attendanceTime: batch.attendanceTime,
               activeCatalogSlotId: book.slotId!,
             })
             .returning({ id: paceGroups.id });

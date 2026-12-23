@@ -24,9 +24,6 @@ export const paceGroups = pgTable(
     archivedAt: timestamp('archived_at'),
     minPages: integer('min_pages').notNull().default(1),
     maxPages: integer('max_pages').notNull(),
-    readingDays: integer('reading_days').array().notNull(),
-    attendanceDay: integer('attendance_day').notNull(),
-    attendanceTime: text('attendance_time').notNull().default('20:00'),
     activeCatalogSlotId: uuid('active_catalog_slot_id')
       .notNull()
       .references(() => catalogSlots.id, { onDelete: 'restrict' }),

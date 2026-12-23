@@ -61,13 +61,13 @@ export function diffCalendarDays(dateA: DateKey, dateB: DateKey): number {
  *
  * @param startDate - Cohort start date (DateKey or Date)
  * @param step - 1-indexed curriculum reading step (must be >= 1)
- * @param daysPerWeek - Weekly reading days cadence (1..7, default 6)
+ * @param readingDaysPerWeek - Weekly reading days cadence (1..7, default 6)
  * @param offsets - List of pacing exception offsets
  */
 export function effectiveDateForStep(
   startDate: DateKey | Date,
   step: number,
-  daysPerWeek = 6,
+  readingDaysPerWeek = 6,
   offsets: ScheduleOffset[] = [],
 ): DateKey {
   if (step < 1 || !Number.isInteger(step)) {
@@ -75,7 +75,7 @@ export function effectiveDateForStep(
   }
 
   const startKey = toDateKey(startDate);
-  const cadence = Math.max(1, Math.min(7, Math.floor(daysPerWeek)));
+  const cadence = Math.max(1, Math.min(7, Math.floor(readingDaysPerWeek)));
 
   const stepOffset = step - 1;
   const fullWeeks = Math.floor(stepOffset / cadence);
@@ -102,19 +102,24 @@ export function effectiveDateForStep(
  *
  * @param startDate - Cohort start date
  * @param date - Target calendar date to resolve
- * @param daysPerWeek - Weekly reading cadence (1..7, default 6)
+ * @param readingDaysPerWeek - Weekly reading cadence (1..7, default 6)
  * @param offsets - Pacing exception offsets
  */
 export function stepForDate(
   startDate: DateKey | Date,
   date: DateKey | Date,
-  daysPerWeek = 6,
+  readingDaysPerWeek = 6,
   offsets: ScheduleOffset[] = [],
 ): StepResolution {
   const startKey = toDateKey(startDate);
   const targetKey = toDateKey(date);
 
-  const step1Date = effectiveDateForStep(startKey, 1, daysPerWeek, offsets);
+  const step1Date = effectiveDateForStep(
+    startKey,
+    1,
+    readingDaysPerWeek,
+    offsets,
+  );
 
   if (targetKey < step1Date) {
     return {
@@ -132,7 +137,8 @@ export function stepForDate(
   let high = Math.max(10, daysDiff * 2 + 10);
 
   while (
-    effectiveDateForStep(startKey, high, daysPerWeek, offsets) <= targetKey
+    effectiveDateForStep(startKey, high, readingDaysPerWeek, offsets) <=
+    targetKey
   ) {
     high *= 2;
   }
@@ -143,7 +149,7 @@ export function stepForDate(
     const dateForMid = effectiveDateForStep(
       startKey,
       mid,
-      daysPerWeek,
+      readingDaysPerWeek,
       offsets,
     );
     if (dateForMid <= targetKey) {
@@ -157,7 +163,7 @@ export function stepForDate(
   const dateForBestStep = effectiveDateForStep(
     startKey,
     bestStep,
-    daysPerWeek,
+    readingDaysPerWeek,
     offsets,
   );
 
@@ -173,7 +179,7 @@ export function stepForDate(
   const nextDate = effectiveDateForStep(
     startKey,
     nextStep,
-    daysPerWeek,
+    readingDaysPerWeek,
     offsets,
   );
 

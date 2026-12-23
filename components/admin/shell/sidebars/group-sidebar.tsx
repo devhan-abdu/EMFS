@@ -7,7 +7,6 @@ import {
   CalendarCheck,
   Users,
   TrendingUp,
-  Settings,
 } from 'lucide-react';
 import {
   AppSidebar,
@@ -53,11 +52,6 @@ export function GroupSidebar({
       title: 'Progress',
       url: `/admin/g/${groupId}/progress`,
       icon: TrendingUp,
-    },
-    {
-      title: 'Settings & Offsets',
-      url: `/admin/g/${groupId}/settings`,
-      icon: Settings,
     },
   ];
 

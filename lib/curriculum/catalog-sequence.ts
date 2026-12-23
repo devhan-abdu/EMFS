@@ -10,7 +10,7 @@ export type CatalogSequenceGroup = {
 export type CatalogSequenceInput = {
   batch: {
     startDate: string | null;
-    readingDays: number[];
+    readingDaysPerWeek: number;
   };
   groups: CatalogSequenceGroup[];
   slots: {
@@ -69,7 +69,7 @@ export function buildCatalogSequence({
           date: effectiveDateForStep(
             batch.startDate,
             progress.cumulativeSteps,
-            batch.readingDays.length,
+            batch.readingDaysPerWeek,
           ),
         };
       }),

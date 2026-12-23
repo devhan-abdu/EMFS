@@ -9,8 +9,7 @@ export type PublicBatchSummary = {
   enrolled: number;
   maxMembers: number;
   startDate: string | null;
-  readingDays: number[];
-  attendanceDay: number;
+  readingDaysPerWeek: number;
   isFull: boolean;
 };
 
@@ -30,8 +29,7 @@ export async function getOpenBatchesForPublic(): Promise<PublicBatchSummary[]> {
       name: batches.name,
       maxMembers: batches.maxMembers,
       startDate: batches.startDate,
-      readingDays: batches.readingDays,
-      attendanceDay: batches.attendanceDay,
+      readingDaysPerWeek: batches.readingDaysPerWeek,
       enrolled: enrolledCount,
     })
     .from(batches)
@@ -42,8 +40,7 @@ export async function getOpenBatchesForPublic(): Promise<PublicBatchSummary[]> {
       batches.name,
       batches.maxMembers,
       batches.startDate,
-      batches.readingDays,
-      batches.attendanceDay,
+      batches.readingDaysPerWeek,
     )
     .orderBy(desc(batches.createdAt), asc(batches.name));
 
@@ -56,8 +53,7 @@ export async function getOpenBatchesForPublic(): Promise<PublicBatchSummary[]> {
       enrolled,
       maxMembers: row.maxMembers,
       startDate: row.startDate,
-      readingDays: row.readingDays,
-      attendanceDay: row.attendanceDay,
+      readingDaysPerWeek: row.readingDaysPerWeek,
       isFull: enrolled >= row.maxMembers,
     };
   });
@@ -72,8 +68,7 @@ export async function getBatchDetailsForPublic(
       name: batches.name,
       maxMembers: batches.maxMembers,
       startDate: batches.startDate,
-      readingDays: batches.readingDays,
-      attendanceDay: batches.attendanceDay,
+      readingDaysPerWeek: batches.readingDaysPerWeek,
       registrationOpen: batches.registrationOpen,
       enrolled: enrolledCount,
     })
@@ -85,8 +80,7 @@ export async function getBatchDetailsForPublic(
       batches.name,
       batches.maxMembers,
       batches.startDate,
-      batches.readingDays,
-      batches.attendanceDay,
+      batches.readingDaysPerWeek,
       batches.registrationOpen,
     )
     .limit(1);
@@ -105,8 +99,7 @@ export async function getBatchDetailsForPublic(
     enrolled,
     maxMembers: batch.maxMembers,
     startDate: batch.startDate,
-    readingDays: batch.readingDays,
-    attendanceDay: batch.attendanceDay,
+    readingDaysPerWeek: batch.readingDaysPerWeek,
     isFull: !batch.registrationOpen || enrolled >= batch.maxMembers,
   };
 }

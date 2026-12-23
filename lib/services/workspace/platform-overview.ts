@@ -49,8 +49,7 @@ export type AdminBatch = {
   enrolled: number;
   paceGroupCount: number;
   startDate: string | null;
-  readingDays: number[];
-  attendanceDay: number;
+  readingDaysPerWeek: number;
   registrationOpen: boolean;
   createdAt: Date;
   admins: string[];
@@ -122,8 +121,7 @@ export async function getAdminBatches(
       maxMembers: batches.maxMembers,
       paceGroupCount: batches.paceGroupCount,
       startDate: batches.startDate,
-      readingDays: batches.readingDays,
-      attendanceDay: batches.attendanceDay,
+      readingDaysPerWeek: batches.readingDaysPerWeek,
       registrationOpen: batches.registrationOpen,
       createdAt: batches.createdAt,
       enrolled: count(batchMemberships.id),

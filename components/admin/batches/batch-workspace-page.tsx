@@ -95,7 +95,7 @@ export default async function BatchWorkspacePage({
       <PageHeader
         eyebrow={batchStatusLabels[status]}
         title={batch.name}
-        description={`${batch.readingDays.length} reading days a week · starts ${batch.startDate ?? 'to be announced'}`}
+        description={`${batch.readingDaysPerWeek} reading days a week · starts ${batch.startDate ?? 'to be announced'}`}
         actions={
           <div className="flex items-center gap-2">
             <Button asChild size="sm" variant="outline">

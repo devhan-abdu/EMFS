@@ -141,8 +141,7 @@ describe('Daily Progress Mutation Service - Idempotency, Concurrency & Security'
         overrides?.batchStartDate !== undefined
           ? overrides.batchStartDate
           : '2026-01-15',
-      readingDays: [1, 2, 3, 4, 5, 6],
-      attendanceDay: 0,
+      readingDaysPerWeek: 6,
     });
     mockFindManyPaceGroupMemberships.mockResolvedValue([
       {

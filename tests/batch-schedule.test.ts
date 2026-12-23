@@ -7,8 +7,7 @@ import {
 const validSchedule = {
   batchId: '550e8400-e29b-41d4-a716-446655440000',
   startDate: '2026-01-15',
-  readingDays: [1, 2, 3, 4, 5],
-  attendanceDay: 6,
+  readingDaysPerWeek: 6,
 };
 
 const validOffset = {
@@ -25,58 +24,49 @@ describe('setBatchScheduleSchema', () => {
     expect(result.success).toBe(true);
     if (result.success) {
       expect(result.data.batchId).toBe(validSchedule.batchId);
-      expect(result.data.readingDays).toEqual([1, 2, 3, 4, 5]);
-      expect(result.data.attendanceDay).toBe(6);
+      expect(result.data.readingDaysPerWeek).toBe(6);
       expect(result.data.startDate).toBeInstanceOf(Date);
     }
   });
 
-  it('deduplicates and sorts readingDays', () => {
-    const result = setBatchScheduleSchema.safeParse({
-      ...validSchedule,
-      readingDays: [5, 1, 3, 1],
-      attendanceDay: 6,
-    });
-    expect(result.success).toBe(true);
-    if (result.success) {
-      expect(result.data.readingDays).toEqual([1, 3, 5]);
+  it('accepts all valid reading days per week (1-7)', () => {
+    for (const days of [1, 2, 3, 4, 5, 6, 7]) {
+      const result = setBatchScheduleSchema.safeParse({
+        ...validSchedule,
+        readingDaysPerWeek: days,
+      });
+      expect(result.success).toBe(true);
     }
   });
 
-  it('rejects empty readingDays', () => {
+  it('rejects readingDaysPerWeek of 0', () => {
     const result = setBatchScheduleSchema.safeParse({
       ...validSchedule,
-      readingDays: [],
+      readingDaysPerWeek: 0,
     });
     expect(result.success).toBe(false);
   });
 
-  it('rejects out-of-range weekday numbers', () => {
-    expect(
-      setBatchScheduleSchema.safeParse({
-        ...validSchedule,
-        readingDays: [-1, 2],
-      }).success,
-    ).toBe(false);
-    expect(
-      setBatchScheduleSchema.safeParse({
-        ...validSchedule,
-        readingDays: [1, 7],
-      }).success,
-    ).toBe(false);
-    expect(
-      setBatchScheduleSchema.safeParse({
-        ...validSchedule,
-        attendanceDay: 7,
-      }).success,
-    ).toBe(false);
-  });
-
-  it('rejects attendanceDay that is also a readingDay', () => {
+  it('rejects negative readingDaysPerWeek', () => {
     const result = setBatchScheduleSchema.safeParse({
       ...validSchedule,
-      readingDays: [1, 2, 3, 4, 5],
-      attendanceDay: 3,
+      readingDaysPerWeek: -1,
+    });
+    expect(result.success).toBe(false);
+  });
+
+  it('rejects non-integer readingDaysPerWeek', () => {
+    const result = setBatchScheduleSchema.safeParse({
+      ...validSchedule,
+      readingDaysPerWeek: 1.5,
+    });
+    expect(result.success).toBe(false);
+  });
+
+  it('rejects readingDaysPerWeek greater than 7', () => {
+    const result = setBatchScheduleSchema.safeParse({
+      ...validSchedule,
+      readingDaysPerWeek: 8,
     });
     expect(result.success).toBe(false);
   });
@@ -90,21 +80,21 @@ describe('setBatchScheduleSchema', () => {
   });
 
   it('rejects missing batchId', () => {
-    const rest = { ...validSchedule };
-    Reflect.deleteProperty(rest, 'batchId');
-    expect(setBatchScheduleSchema.safeParse(rest).success).toBe(false);
+    const { batchId: _batchId, ...rest } = validSchedule;
+    const result = setBatchScheduleSchema.safeParse(rest);
+    expect(result.success).toBe(false);
   });
 
   it('rejects missing startDate', () => {
-    const rest = { ...validSchedule };
-    Reflect.deleteProperty(rest, 'startDate');
-    expect(setBatchScheduleSchema.safeParse(rest).success).toBe(false);
+    const { startDate: _startDate, ...rest } = validSchedule;
+    const result = setBatchScheduleSchema.safeParse(rest);
+    expect(result.success).toBe(false);
   });
 
-  it('rejects missing readingDays', () => {
-    const rest = { ...validSchedule };
-    Reflect.deleteProperty(rest, 'readingDays');
-    expect(setBatchScheduleSchema.safeParse(rest).success).toBe(false);
+  it('rejects missing readingDaysPerWeek', () => {
+    const { readingDaysPerWeek: _readingDaysPerWeek, ...rest } = validSchedule;
+    const result = setBatchScheduleSchema.safeParse(rest);
+    expect(result.success).toBe(false);
   });
 
   it('rejects invalid batchId (not a UUID)', () => {
@@ -135,84 +125,84 @@ describe('createPacingOffsetSchema', () => {
   });
 
   it('rejects zero offsetDays', () => {
-    expect(
-      createPacingOffsetSchema.safeParse({ ...validOffset, offsetDays: 0 })
-        .success,
-    ).toBe(false);
+    const result = createPacingOffsetSchema.safeParse({
+      ...validOffset,
+      offsetDays: 0,
+    });
+    expect(result.success).toBe(false);
   });
 
   it('rejects non-integer offsetDays', () => {
-    expect(
-      createPacingOffsetSchema.safeParse({ ...validOffset, offsetDays: 1.5 })
-        .success,
-    ).toBe(false);
+    const result = createPacingOffsetSchema.safeParse({
+      ...validOffset,
+      offsetDays: 1.5,
+    });
+    expect(result.success).toBe(false);
   });
 
   it('rejects missing reason', () => {
-    const rest = { ...validOffset };
-    Reflect.deleteProperty(rest, 'reason');
-    expect(createPacingOffsetSchema.safeParse(rest).success).toBe(false);
+    const { reason: _reason, ...rest } = validOffset;
+    const result = createPacingOffsetSchema.safeParse(rest);
+    expect(result.success).toBe(false);
   });
 
   it('rejects empty reason', () => {
-    expect(
-      createPacingOffsetSchema.safeParse({ ...validOffset, reason: '' })
-        .success,
-    ).toBe(false);
+    const result = createPacingOffsetSchema.safeParse({
+      ...validOffset,
+      reason: '',
+    });
+    expect(result.success).toBe(false);
   });
 
   it('rejects missing editorId', () => {
-    const rest = { ...validOffset };
-    Reflect.deleteProperty(rest, 'editorId');
-    expect(createPacingOffsetSchema.safeParse(rest).success).toBe(false);
+    const { editorId: _editorId, ...rest } = validOffset;
+    const result = createPacingOffsetSchema.safeParse(rest);
+    expect(result.success).toBe(false);
   });
 
   it('rejects invalid editorId (not a UUID)', () => {
-    expect(
-      createPacingOffsetSchema.safeParse({
-        ...validOffset,
-        editorId: 'not-a-uuid',
-      }).success,
-    ).toBe(false);
+    const result = createPacingOffsetSchema.safeParse({
+      ...validOffset,
+      editorId: 'not-a-uuid',
+    });
+    expect(result.success).toBe(false);
   });
 
   it('rejects zero effectiveFromDayNumber', () => {
-    expect(
-      createPacingOffsetSchema.safeParse({
-        ...validOffset,
-        effectiveFromDayNumber: 0,
-      }).success,
-    ).toBe(false);
+    const result = createPacingOffsetSchema.safeParse({
+      ...validOffset,
+      effectiveFromDayNumber: 0,
+    });
+    expect(result.success).toBe(false);
   });
 
   it('rejects negative effectiveFromDayNumber', () => {
-    expect(
-      createPacingOffsetSchema.safeParse({
-        ...validOffset,
-        effectiveFromDayNumber: -1,
-      }).success,
-    ).toBe(false);
+    const result = createPacingOffsetSchema.safeParse({
+      ...validOffset,
+      effectiveFromDayNumber: -1,
+    });
+    expect(result.success).toBe(false);
   });
 
   it('rejects non-integer effectiveFromDayNumber', () => {
-    expect(
-      createPacingOffsetSchema.safeParse({
-        ...validOffset,
-        effectiveFromDayNumber: 1.5,
-      }).success,
-    ).toBe(false);
+    const result = createPacingOffsetSchema.safeParse({
+      ...validOffset,
+      effectiveFromDayNumber: 1.5,
+    });
+    expect(result.success).toBe(false);
   });
 
   it('rejects missing batchId', () => {
-    const rest = { ...validOffset };
-    Reflect.deleteProperty(rest, 'batchId');
-    expect(createPacingOffsetSchema.safeParse(rest).success).toBe(false);
+    const { batchId: _batchId, ...rest } = validOffset;
+    const result = createPacingOffsetSchema.safeParse(rest);
+    expect(result.success).toBe(false);
   });
 
   it('rejects invalid batchId (not a UUID)', () => {
-    expect(
-      createPacingOffsetSchema.safeParse({ ...validOffset, batchId: 'abc' })
-        .success,
-    ).toBe(false);
+    const result = createPacingOffsetSchema.safeParse({
+      ...validOffset,
+      batchId: 'abc',
+    });
+    expect(result.success).toBe(false);
   });
 });

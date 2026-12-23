@@ -72,22 +72,18 @@ describe('Batch Validation - createBatchSchema', () => {
     maxMembers: 100,
     paceGroupCount: 2,
     startDate: futureStartDate,
-    readingDays: [1, 2, 3, 4, 5],
-    attendanceDay: 6,
-    attendanceTime: '20:00',
+    readingDaysPerWeek: 6,
     telegramTopicSyncMode: 'managed',
   };
 
-  it('parses valid batch input with explicit readingDays and attendanceDay', () => {
+  it('parses valid batch input with explicit readingDaysPerWeek', () => {
     const result = createBatchSchema.safeParse(validBatch);
     expect(result.success).toBe(true);
     if (result.success) {
       expect(result.data.name).toBe('Cohort 2026-Alpha');
       expect(result.data.maxMembers).toBe(100);
       expect(result.data.paceGroupCount).toBe(2);
-      expect(result.data.readingDays).toEqual([1, 2, 3, 4, 5]);
-      expect(result.data.attendanceDay).toBe(6);
-      expect(result.data.attendanceTime).toBe('20:00');
+      expect(result.data.readingDaysPerWeek).toBe(6);
       expect(result.data.startDate).toBeInstanceOf(Date);
       expect(result.data).not.toHaveProperty('pacingType');
     }
@@ -104,15 +100,13 @@ describe('Batch Validation - createBatchSchema', () => {
     }
   });
 
-  it('defaults readingDays to Mon-Fri and attendanceDay to Sat when omitted', () => {
-    const withoutSchedule = { ...validBatch };
-    Reflect.deleteProperty(withoutSchedule, 'readingDays');
-    Reflect.deleteProperty(withoutSchedule, 'attendanceDay');
-    const result = createBatchSchema.safeParse(withoutSchedule);
+  it('defaults readingDaysPerWeek to 6 when omitted', () => {
+    const withoutReadingDays: Record<string, unknown> = { ...validBatch };
+    delete withoutReadingDays.readingDaysPerWeek;
+    const result = createBatchSchema.safeParse(withoutReadingDays);
     expect(result.success).toBe(true);
     if (result.success) {
-      expect(result.data.readingDays).toEqual([1, 2, 3, 4, 5]);
-      expect(result.data.attendanceDay).toBe(6);
+      expect(result.data.readingDaysPerWeek).toBe(6);
     }
   });
 
@@ -142,17 +136,16 @@ describe('Batch Validation - createBatchSchema', () => {
     expect(manualResult.success).toBe(true);
   });
 
-  it('rejects attendanceDay overlapping with readingDays', () => {
-    const result = createBatchSchema.safeParse({
-      ...validBatch,
-      readingDays: [1, 2, 3, 4, 5],
-      attendanceDay: 3,
-    });
-    expect(result.success).toBe(false);
-    if (!result.success) {
-      expect(result.error.flatten().fieldErrors.attendanceDay).toContain(
-        'Attendance day cannot be one of the reading days',
-      );
+  it('parses valid batch with custom readingDaysPerWeek (1-7)', () => {
+    for (const days of [1, 2, 3, 4, 5, 6, 7]) {
+      const result = createBatchSchema.safeParse({
+        ...validBatch,
+        readingDaysPerWeek: days,
+      });
+      expect(result.success).toBe(true);
+      if (result.success) {
+        expect(result.data.readingDaysPerWeek).toBe(days);
+      }
     }
   });
 
@@ -258,22 +251,28 @@ describe('Batch Validation - createBatchSchema', () => {
     expect(result.success).toBe(false);
   });
 
-  it('rejects empty readingDays', () => {
+  it('rejects readingDaysPerWeek < 1 or > 7', () => {
     expect(
       createBatchSchema.safeParse({
         ...validBatch,
-        readingDays: [],
+        readingDaysPerWeek: 0,
+      }).success,
+    ).toBe(false);
+
+    expect(
+      createBatchSchema.safeParse({
+        ...validBatch,
+        readingDaysPerWeek: 8,
       }).success,
     ).toBe(false);
   });
 
-  it('rejects out-of-range readingDays', () => {
-    expect(
-      createBatchSchema.safeParse({
-        ...validBatch,
-        readingDays: [7],
-      }).success,
-    ).toBe(false);
+  it('rejects non-integer readingDaysPerWeek', () => {
+    const result = createBatchSchema.safeParse({
+      ...validBatch,
+      readingDaysPerWeek: 3.5,
+    });
+    expect(result.success).toBe(false);
   });
 
   it('rejects empty adminIds array', () => {
@@ -315,9 +314,7 @@ describe('Batch Service - createBatch & Transactional Admin Assignment', () => {
         registrationOpen: false,
         autoApprove: true,
         startDate: '2026-09-01',
-        readingDays: [1, 2, 3, 4, 5, 6],
-        attendanceDay: 0,
-        attendanceTime: '20:00',
+        readingDaysPerWeek: 6,
         createdBy: creatorId,
         createdAt: new Date(),
         updatedAt: new Date(),
@@ -329,9 +326,7 @@ describe('Batch Service - createBatch & Transactional Admin Assignment', () => {
       maxMembers: 50,
       paceGroupCount: 1,
       startDate: new Date('2026-09-01'),
-      readingDays: [1, 2, 3, 4, 5, 6],
-      attendanceDay: 0,
-      attendanceTime: '20:00',
+      readingDaysPerWeek: 6,
       telegramTopicSyncMode: 'managed',
     });
 
@@ -349,9 +344,7 @@ describe('Batch Service - createBatch & Transactional Admin Assignment', () => {
       registrationOpen: false,
       autoApprove: true,
       startDate: '2026-09-01',
-      readingDays: [1, 2, 3, 4, 5, 6],
-      attendanceDay: 0,
-      attendanceTime: '20:00',
+      readingDaysPerWeek: 6,
       telegramTopicSyncMode: 'managed',
       createdBy: creatorId,
     });
@@ -379,9 +372,7 @@ describe('Batch Service - createBatch & Transactional Admin Assignment', () => {
         registrationOpen: false,
         autoApprove: true,
         startDate: '2026-09-01',
-        readingDays: [1, 2, 3, 4, 5, 6],
-        attendanceDay: 0,
-        attendanceTime: '20:00',
+        readingDaysPerWeek: 6,
         createdBy: creatorId,
       },
     ]);
@@ -391,9 +382,7 @@ describe('Batch Service - createBatch & Transactional Admin Assignment', () => {
       maxMembers: 60,
       paceGroupCount: 1,
       startDate: new Date('2026-09-01'),
-      readingDays: [1, 2, 3, 4, 5, 6],
-      attendanceDay: 0,
-      attendanceTime: '20:00',
+      readingDaysPerWeek: 6,
       telegramTopicSyncMode: 'managed',
       adminIds: [memberProfileId],
     });
@@ -420,9 +409,7 @@ describe('Batch Service - createBatch & Transactional Admin Assignment', () => {
         registrationOpen: false,
         autoApprove: true,
         startDate: '2026-10-01',
-        readingDays: [1, 3, 5],
-        attendanceDay: 6,
-        attendanceTime: '20:00',
+        readingDaysPerWeek: 3,
         createdBy: creatorId,
         createdAt: new Date(),
         updatedAt: new Date(),
@@ -434,9 +421,7 @@ describe('Batch Service - createBatch & Transactional Admin Assignment', () => {
       maxMembers: 120,
       paceGroupCount: 3,
       startDate: new Date('2026-10-01'),
-      readingDays: [1, 3, 5],
-      attendanceDay: 6,
-      attendanceTime: '20:00',
+      readingDaysPerWeek: 3,
       telegramTopicSyncMode: 'managed',
       adminIds: [admin1, admin2],
     });
@@ -466,9 +451,7 @@ describe('Batch Service - createBatch & Transactional Admin Assignment', () => {
         registrationOpen: false,
         autoApprove: true,
         startDate: '2026-11-01',
-        readingDays: [1, 2, 3, 4, 5, 6],
-        attendanceDay: 0,
-        attendanceTime: '20:00',
+        readingDaysPerWeek: 6,
         createdBy: creatorId,
         createdAt: new Date(),
         updatedAt: new Date(),
@@ -480,9 +463,7 @@ describe('Batch Service - createBatch & Transactional Admin Assignment', () => {
       maxMembers: 200,
       paceGroupCount: 4,
       startDate: new Date('2026-11-01'),
-      readingDays: [1, 2, 3, 4, 5, 6],
-      attendanceDay: 0,
-      attendanceTime: '20:00',
+      readingDaysPerWeek: 6,
       telegramTopicSyncMode: 'managed',
       adminIds,
     });
@@ -505,9 +486,7 @@ describe('Batch Service - createBatch & Transactional Admin Assignment', () => {
         registrationOpen: false,
         autoApprove: true,
         startDate: '2026-09-01',
-        readingDays: [1, 2, 3, 4, 5, 6],
-        attendanceDay: 0,
-        attendanceTime: '20:00',
+        readingDaysPerWeek: 6,
         createdBy: creatorId,
         createdAt: new Date(),
         updatedAt: new Date(),
@@ -519,9 +498,7 @@ describe('Batch Service - createBatch & Transactional Admin Assignment', () => {
       maxMembers: 50,
       paceGroupCount: 1,
       startDate: new Date('2026-09-01'),
-      readingDays: [1, 2, 3, 4, 5, 6],
-      attendanceDay: 0,
-      attendanceTime: '20:00',
+      readingDaysPerWeek: 6,
       telegramTopicSyncMode: 'managed',
       adminIds: [adminId],
     });
@@ -542,9 +519,7 @@ describe('Batch Service - createBatch & Transactional Admin Assignment', () => {
         maxMembers: 50,
         paceGroupCount: 1,
         startDate: new Date('2026-09-01'),
-        readingDays: [1, 2, 3, 4, 5, 6],
-        attendanceDay: 0,
-        attendanceTime: '20:00',
+        readingDaysPerWeek: 6,
         telegramTopicSyncMode: 'managed',
         adminIds: [fakeAdminId],
       }),
@@ -565,9 +540,7 @@ describe('Batch Service - createBatch & Transactional Admin Assignment', () => {
         maxMembers: 50,
         paceGroupCount: 1,
         startDate: new Date('2026-09-01'),
-        readingDays: [1, 2, 3, 4, 5, 6],
-        attendanceDay: 0,
-        attendanceTime: '20:00',
+        readingDaysPerWeek: 6,
         telegramTopicSyncMode: 'managed',
       }),
     ).rejects.toMatchObject({
@@ -593,9 +566,7 @@ describe('Batch Service - createBatch & Transactional Admin Assignment', () => {
         registrationOpen: false,
         autoApprove: true,
         startDate: '2026-09-01',
-        readingDays: [1, 2, 3, 4, 5, 6],
-        attendanceDay: 0,
-        attendanceTime: '20:00',
+        readingDaysPerWeek: 6,
         createdBy: creatorId,
       },
     ]);
@@ -613,9 +584,7 @@ describe('Batch Service - createBatch & Transactional Admin Assignment', () => {
         maxMembers: 50,
         paceGroupCount: 1,
         startDate: new Date('2026-09-01'),
-        readingDays: [1, 2, 3, 4, 5, 6],
-        attendanceDay: 0,
-        attendanceTime: '20:00',
+        readingDaysPerWeek: 6,
         telegramTopicSyncMode: 'managed',
       }),
     ).rejects.toThrow(
@@ -637,9 +606,7 @@ describe('Batch Service - createBatch & Transactional Admin Assignment', () => {
         registrationOpen: false,
         autoApprove: true,
         startDate: '2026-09-01',
-        readingDays: [1, 2, 3, 4, 5, 6],
-        attendanceDay: 0,
-        attendanceTime: '20:00',
+        readingDaysPerWeek: 6,
         createdBy: creatorId,
       },
     ]);
@@ -649,9 +616,7 @@ describe('Batch Service - createBatch & Transactional Admin Assignment', () => {
       maxMembers: 50,
       paceGroupCount: 4,
       startDate: new Date('2026-09-01'),
-      readingDays: [1, 2, 3, 4, 5, 6],
-      attendanceDay: 0,
-      attendanceTime: '20:00',
+      readingDaysPerWeek: 6,
       telegramTopicSyncMode: 'managed',
     });
 
@@ -678,9 +643,7 @@ describe('Batch Service - createBatch & Transactional Admin Assignment', () => {
         registrationOpen: false,
         autoApprove: true,
         startDate: '2026-09-01',
-        readingDays: [1, 2, 3, 4, 5, 6],
-        attendanceDay: 0,
-        attendanceTime: '20:00',
+        readingDaysPerWeek: 6,
         createdBy: creatorId,
         createdAt: new Date(),
         updatedAt: new Date(),
@@ -692,9 +655,7 @@ describe('Batch Service - createBatch & Transactional Admin Assignment', () => {
       maxMembers: 50,
       paceGroupCount: 1,
       startDate: new Date('2026-09-01'),
-      readingDays: [1, 2, 3, 4, 5, 6],
-      attendanceDay: 0,
-      attendanceTime: '20:00',
+      readingDaysPerWeek: 6,
       telegramTopicSyncMode: 'managed',
       // @ts-expect-error - testing runtime resilience against extra property
       registrationOpen: true,
@@ -741,9 +702,7 @@ describe('Minimum-One-Admin Enforcement (EMF-82)', () => {
     maxMembers: 50,
     paceGroupCount: 1,
     startDate: futureDate,
-    readingDays: [1, 2, 3, 4, 5, 6],
-    attendanceDay: 0,
-    attendanceTime: '20:00',
+    readingDaysPerWeek: 6,
     telegramTopicSyncMode: 'managed',
     registrationOpen: false,
   };
@@ -796,9 +755,7 @@ describe('Minimum-One-Admin Enforcement (EMF-82)', () => {
         registrationOpen: false,
         autoApprove: true,
         startDate: '2099-01-15',
-        readingDays: [1, 2, 3, 4, 5, 6],
-        attendanceDay: 0,
-        attendanceTime: '20:00',
+        readingDaysPerWeek: 6,
         createdBy: creatorId,
         createdAt: new Date(),
         updatedAt: new Date(),

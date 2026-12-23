@@ -919,8 +919,7 @@ describe('Comprehensive End-to-End QA & Security Suite: Member Placement & Group
         id: BATCH_ID,
         name: 'Batch 1',
         startDate: '2026-10-01',
-        readingDays: [1, 2, 3, 4, 5, 6],
-        attendanceDay: 0,
+        readingDaysPerWeek: 6,
       } as never);
       vi.mocked(db.query.paceGroupMemberships.findMany).mockResolvedValueOnce(
         [] as never,
@@ -946,8 +945,7 @@ describe('Comprehensive End-to-End QA & Security Suite: Member Placement & Group
         id: BATCH_ID,
         name: 'Batch 1',
         startDate: '2026-10-01',
-        readingDays: [1, 2, 3, 4, 5, 6],
-        attendanceDay: 0,
+        readingDaysPerWeek: 6,
       } as never);
       vi.mocked(db.query.paceGroupMemberships.findMany).mockResolvedValueOnce([
         {

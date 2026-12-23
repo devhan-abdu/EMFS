@@ -227,9 +227,7 @@ async function ensureBatch(
     registrationOpen: boolean;
     autoApprove: boolean;
     startDate: Date | null;
-    readingDays: number[];
-    attendanceDay: number;
-    attendanceTime?: string;
+    readingDaysPerWeek: number;
     createdBy: string;
   },
 ) {
@@ -251,9 +249,7 @@ async function ensureBatch(
       registrationOpen: config.registrationOpen,
       autoApprove: config.autoApprove,
       startDate: formatDateForDb(config.startDate),
-      readingDays: config.readingDays,
-      attendanceDay: config.attendanceDay,
-      attendanceTime: config.attendanceTime ?? '20:00',
+      readingDaysPerWeek: config.readingDaysPerWeek,
       createdBy: config.createdBy,
     })
     .returning();
@@ -342,22 +338,6 @@ async function ensurePaceGroup(
     );
   }
 
-  const [parentBatch] = await db
-    .select({
-      readingDays: batches.readingDays,
-      attendanceDay: batches.attendanceDay,
-      attendanceTime: batches.attendanceTime,
-    })
-    .from(batches)
-    .where(eq(batches.id, batchId))
-    .limit(1);
-
-  if (!parentBatch) {
-    throw new Error(
-      `Parent batch ${batchId} not found for pace group ${name}.`,
-    );
-  }
-
   const [created] = await db
     .insert(paceGroups)
     .values({
@@ -366,9 +346,6 @@ async function ensurePaceGroup(
       name,
       minPages,
       maxPages,
-      readingDays: parentBatch.readingDays,
-      attendanceDay: parentBatch.attendanceDay,
-      attendanceTime: parentBatch.attendanceTime,
       activeCatalogSlotId: initialSlot.id,
     })
     .returning();
@@ -480,8 +457,7 @@ async function main() {
     registrationOpen: true,
     autoApprove: false,
     startDate: new Date('2026-09-14'),
-    readingDays: [1, 2, 3, 4, 5],
-    attendanceDay: 6,
+    readingDaysPerWeek: 5,
     createdBy: ownerProfile.id,
   });
 
@@ -491,8 +467,7 @@ async function main() {
     registrationOpen: false,
     autoApprove: false,
     startDate: new Date('2026-06-02'),
-    readingDays: [1, 2, 3, 4, 5],
-    attendanceDay: 6,
+    readingDaysPerWeek: 5,
     createdBy: ownerProfile.id,
   });
 
@@ -502,8 +477,7 @@ async function main() {
     registrationOpen: false,
     autoApprove: false,
     startDate: new Date('2026-11-29'),
-    readingDays: [1, 2, 3, 4, 5, 6],
-    attendanceDay: 0,
+    readingDaysPerWeek: 6,
     createdBy: ownerProfile.id,
   });
 
@@ -513,8 +487,7 @@ async function main() {
     registrationOpen: false,
     autoApprove: false,
     startDate: new Date('2026-02-10'),
-    readingDays: [1, 2, 4, 5],
-    attendanceDay: 6,
+    readingDaysPerWeek: 4,
     createdBy: ownerProfile.id,
   });
 
@@ -524,8 +497,7 @@ async function main() {
     registrationOpen: false,
     autoApprove: false,
     startDate: null,
-    readingDays: [1, 2, 3, 4, 5],
-    attendanceDay: 6,
+    readingDaysPerWeek: 5,
     createdBy: ownerProfile.id,
   });
 

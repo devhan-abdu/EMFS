@@ -149,8 +149,7 @@ describe('Member Placement, Schedule, and Daily Progress Integration', () => {
     id: BATCH_ID,
     name: 'Batch 5 · Seerah',
     startDate: '2026-10-01',
-    readingDays: [1, 2, 3, 4, 5, 6],
-    attendanceDay: 0,
+    readingDaysPerWeek: 6,
   };
 
   const mockPaceGroupA = {
