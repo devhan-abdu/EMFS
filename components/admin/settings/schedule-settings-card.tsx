@@ -135,11 +135,6 @@ export function ScheduleSettingsCard({
               {isGroupScope ? 'This pace group' : 'All pace groups'}
             </Badge>
           </div>
-          <p className="min-w-0 break-words text-xs text-muted-foreground">
-            {isGroupScope
-              ? `Updates only ${scopeLabel}. Past reading tasks and attendance records are unchanged.`
-              : `Updates the batch schedule and propagates to ${paceGroupCount} active pace group(s). Past records are unchanged.`}
-          </p>
         </CardHeader>
 
         <CardContent className="min-w-0 p-4 pt-0 sm:p-6 sm:pt-0">
