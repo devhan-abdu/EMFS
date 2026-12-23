@@ -82,7 +82,7 @@ export default async function BatchesPage() {
 
                   <span className="flex items-center gap-2">
                     <CalendarDays className="size-4" />
-                    {batch.startDate ?? 'Not set'} · {batch.readingDaysPerWeek}{' '}
+                    {batch.startDate ?? 'Not set'} · {batch.readingDays.length}{' '}
                     days/wk
                   </span>
                 </div>

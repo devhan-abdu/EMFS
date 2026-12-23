@@ -1,32 +1,40 @@
 import { notFound } from 'next/navigation';
 
-import { BatchSettingsForm } from '@/components/admin/batches/batch-settings-form';
 import { PageHeader } from '@/components/shared/page-layout';
+import { SettingsAndOffsetsView } from '@/components/admin/settings/settings-and-offsets-view';
 import { requireBatchAccess } from '@/lib/auth/authorize';
-import { getBatchDetail } from '@/lib/services/batches/batch-detail';
+import { getBatchSettingsPageData } from '@/lib/services/batches/batch-settings';
 
 export default async function BatchSettingsPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ batchId: string }>;
+  searchParams?: Promise<{ scope?: string }>;
 }) {
   const { batchId } = await params;
-  await requireBatchAccess(batchId);
+  const currentUser = await requireBatchAccess(batchId);
 
-  const batch = await getBatchDetail(batchId);
-  if (!batch) notFound();
+  const data = await getBatchSettingsPageData(batchId);
+  if (!data) notFound();
+
+  const resolvedSearchParams = searchParams ? await searchParams : undefined;
+  const initialScopeId = resolvedSearchParams?.scope ?? 'all';
+  const role = currentUser.profile.isSuperAdmin ? 'super_admin' : 'batch_admin';
 
   return (
-    <div className="space-y-6">
+    <div className="min-w-0 space-y-6">
       <PageHeader
         title="Settings & offsets"
-        description={`${batch.name} · cadence and break configuration`}
+        description={`${data.batch.name} · cadence and break configuration`}
       />
 
-      <BatchSettingsForm
-        batchId={batchId}
-        batchName={batch.name}
-        readingDaysPerWeek={batch.readingDaysPerWeek}
+      <SettingsAndOffsetsView
+        batch={data.batch}
+        paceGroups={data.paceGroups}
+        initialBreaks={data.breaks}
+        role={role}
+        initialScopeId={initialScopeId}
       />
     </div>
   );

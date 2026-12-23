@@ -11,7 +11,7 @@ export type OpenBatchCardData = {
   startDate: string | null;
   enrolled: number;
   maxMembers: number;
-  readingDaysPerWeek: number;
+  readingDays: number[];
   isFull: boolean;
 };
 
@@ -47,7 +47,7 @@ export function OpenBatchCard({ batch }: { batch: OpenBatchCardData }) {
             </span>
             <span className="flex items-center gap-1.5 truncate">
               <BookOpen className="size-3.5 shrink-0" />
-              {batch.readingDaysPerWeek} days/week
+              {batch.readingDays.length} days/week
             </span>
             <span className="col-span-2 flex items-center gap-1.5 truncate">
               <Users className="size-3.5 shrink-0" />

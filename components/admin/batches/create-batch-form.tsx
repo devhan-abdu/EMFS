@@ -20,13 +20,6 @@ import {
 } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select';
 import { Separator } from '@/components/ui/separator';
 import { Badge } from '@/components/ui/badge';
 import {
@@ -44,6 +37,16 @@ import {
 } from '@/components/ui/command';
 import { cn } from '@/lib/utils';
 import { useRouter } from 'next/navigation';
+import {
+  MultiWeekdayPicker,
+  SingleWeekdayPicker,
+} from '@/components/admin/settings/weekday-picker';
+import {
+  DEFAULT_ATTENDANCE_DAY,
+  DEFAULT_ATTENDANCE_TIME,
+  DEFAULT_READING_DAYS,
+  formatWeekdayList,
+} from '@/lib/validations/batch-settings';
 import { BatchDetail } from '@/lib/validations/batch';
 import type { TelegramTopicSyncMode } from '@/db/schema/telegram-topic-sync-mode';
 
@@ -74,10 +77,32 @@ export function CreateBatchForm({
   const [selectedIds, setSelectedIds] = useState<string[]>(
     initialData?.admins?.map((a) => a.profileId) ?? [],
   );
+  const [selectedReadingDays, setSelectedReadingDays] = useState<number[]>(
+    initialData?.readingDays ?? [...DEFAULT_READING_DAYS],
+  );
+  const [selectedAttendanceDay, setSelectedAttendanceDay] = useState<number>(
+    initialData?.attendanceDay ?? DEFAULT_ATTENDANCE_DAY,
+  );
+  const [selectedAttendanceTime, setSelectedAttendanceTime] = useState<string>(
+    initialData?.attendanceTime ?? DEFAULT_ATTENDANCE_TIME,
+  );
   const [telegramTopicSyncMode, setTelegramTopicSyncMode] = useState<
     TelegramTopicSyncMode | ''
   >(initialData?.telegramTopicSyncMode ?? '');
   const [pickerOpen, setPickerOpen] = useState(false);
+
+  const hasReadingDaysError = selectedReadingDays.length === 0;
+  const hasAttendanceConflict = selectedReadingDays.includes(
+    selectedAttendanceDay,
+  );
+
+  function toggleReadingDay(day: number) {
+    setSelectedReadingDays((prev) =>
+      prev.includes(day)
+        ? prev.filter((d) => d !== day)
+        : [...prev, day].sort((a, b) => a - b),
+    );
+  }
   const fieldErrors = state?.errors?.fieldErrors ?? {};
   const formattedDefaultDate = initialData?.startDate
     ? new Date(initialData.startDate).toISOString().split('T')[0]
@@ -237,34 +262,67 @@ export function CreateBatchForm({
                 />
                 <FieldError message={fieldErrors.startDate?.[0]} />
               </div>
-              <div className="space-y-2">
-                <Label htmlFor="readingDaysPerWeek">
-                  Reading days per week
-                </Label>
-                <Select
-                  name="readingDaysPerWeek"
-                  defaultValue={String(
-                    initialData?.readingDaysPerWeek ??
-                      state?.fields?.readingDaysPerWeek ??
-                      6,
-                  )}
-                >
-                  <SelectTrigger id="readingDaysPerWeek">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {[3, 4, 5, 6, 7].map((d) => (
-                      <SelectItem key={d} value={String(d)}>
-                        {d} days
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-                <FieldError message={fieldErrors.readingDaysPerWeek?.[0]} />
-              </div>
             </div>
 
             <Separator />
+
+            <div className="grid grid-cols-1 gap-6 sm:grid-cols-2">
+              <div className="min-w-0 space-y-2">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <Label>Reading days</Label>
+                  <span className="text-xs text-muted-foreground">
+                    {selectedReadingDays.length}{' '}
+                    {selectedReadingDays.length === 1 ? 'day' : 'days'} / week
+                  </span>
+                </div>
+                <MultiWeekdayPicker
+                  selectedDays={selectedReadingDays}
+                  onToggleDay={toggleReadingDay}
+                  error={
+                    hasReadingDaysError
+                      ? 'Select at least one reading day'
+                      : fieldErrors.readingDays?.[0]
+                  }
+                />
+                {selectedReadingDays.length > 0 ? (
+                  <p className="text-xs text-muted-foreground">
+                    Selected: {formatWeekdayList(selectedReadingDays)}
+                  </p>
+                ) : null}
+              </div>
+
+              <div className="min-w-0 space-y-4">
+                <div className="space-y-2">
+                  <Label>Attendance day</Label>
+                  <SingleWeekdayPicker
+                    selectedDay={selectedAttendanceDay}
+                    onSelectDay={setSelectedAttendanceDay}
+                    conflictingDays={selectedReadingDays}
+                    error={
+                      hasAttendanceConflict
+                        ? 'Attendance day cannot be one of the reading days'
+                        : fieldErrors.attendanceDay?.[0]
+                    }
+                  />
+                </div>
+
+                <div className="space-y-2">
+                  <Label htmlFor="attendanceTime">
+                    Attendance submission deadline
+                  </Label>
+                  <Input
+                    id="attendanceTime"
+                    name="attendanceTime"
+                    type="time"
+                    value={selectedAttendanceTime}
+                    onChange={(e) => setSelectedAttendanceTime(e.target.value)}
+                    className="w-full sm:w-48"
+                    required
+                  />
+                  <FieldError message={fieldErrors.attendanceTime?.[0]} />
+                </div>
+              </div>
+            </div>
           </CardContent>
         </Card>
       </div>
