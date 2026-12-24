@@ -1,0 +1,10 @@
+#!/bin/sh
+set -eu
+if git var GIT_AUTHOR_IDENT | grep -qiE 'noreply@anthropic|copilot'; then
+  echo "Commit blocked: the author is an AI agent."
+  exit 1
+fi
+tmp=$(mktemp)
+grep -viE '^co-authored-by:.*(claude|anthropic|copilot)' "$1" > "$tmp" || true
+cat "$tmp" > "$1"
+rm -f "$tmp"
