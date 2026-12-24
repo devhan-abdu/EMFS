@@ -1,0 +1,23 @@
+name: No AI authors
+on:
+  pull_request:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  check-authors:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Look for agent commits
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          if git log "$BASE..$HEAD" --format='%h%n%an <%ae>%n%cn <%ce>%n%B' |
+             grep -iE 'noreply@anthropic\.com|copilot[^<]*<[^>]+>|^co-authored-by:.*(claude|anthropic)'; then
+            echo "Run: bash scripts/clean-branch.sh BRANCH_NAME"
+            exit 1
+          fi
