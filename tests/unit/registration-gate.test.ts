@@ -11,22 +11,25 @@ let batchStore: {
 let adminsStore: { batchId: string; profileId: string }[];
 let paceGroupsStore: { id: string; batchId: string; archived: boolean }[];
 let membershipsStore: { id: string; batchId: string; status: string }[];
+let telegramChatsStore: { batchId: string; status: string }[];
 
 const mockUpdateFn = vi.fn();
 
 const BATCH_ID = 'batch-83-uuid';
 
 // Hoist mock functions for `@/db`
-const { mockDbSelect, mockDbUpdate } = vi.hoisted(() => {
+const { mockDbSelect, mockDbUpdate, mockDbTransaction } = vi.hoisted(() => {
   const mockDbSelect = vi.fn();
   const mockDbUpdate = vi.fn();
-  return { mockDbSelect, mockDbUpdate };
+  const mockDbTransaction = vi.fn();
+  return { mockDbSelect, mockDbUpdate, mockDbTransaction };
 });
 
 vi.mock('@/db', () => ({
   db: {
     select: (...args: unknown[]) => mockDbSelect(...args),
     update: (...args: unknown[]) => mockDbUpdate(...args),
+    transaction: (...args: unknown[]) => mockDbTransaction(...args),
   },
 }));
 
@@ -50,45 +53,60 @@ import {
   BatchError,
   type DbOrTx,
 } from '@/lib/services/batches/batch';
+import {
+  batches,
+  batchAdmins,
+  paceGroups,
+  batchMemberships,
+  telegramChats,
+} from '@/db/schema';
 import { toggleRegistrationAction } from '@/actions/batch-toggle';
 
 describe('EMF-83 Registration Gate Validation', () => {
   // Build a test executor that mimics Drizzle's query interface
   const createMockExecutor = () => ({
-    select: vi
-      .fn()
-      .mockImplementation((selection?: Record<string, unknown>) => ({
-        from: vi.fn().mockImplementation(() => ({
-          where: vi.fn().mockImplementation(() => {
-            // Identify table by selection or context
-            if (selection && 'adminCount' in selection) {
-              const count = adminsStore.filter(
-                (a) => a.batchId === BATCH_ID,
-              ).length;
-              return Promise.resolve([{ adminCount: count, count }]);
-            }
-            if (selection && 'paceGroupCount' in selection) {
-              const count = paceGroupsStore.filter(
-                (pg) => pg.batchId === BATCH_ID && !pg.archived,
-              ).length;
-              return Promise.resolve([{ paceGroupCount: count, count }]);
-            }
-            if (selection && 'memberCount' in selection) {
-              const count = membershipsStore.filter(
-                (m) =>
-                  m.batchId === BATCH_ID &&
-                  ['approved', 'active', 'grace'].includes(m.status),
-              ).length;
-              return Promise.resolve([{ memberCount: count, count }]);
-            }
-            // Default to querying batches
-            if (batchStore && batchStore.id === BATCH_ID) {
-              return Promise.resolve([batchStore]);
-            }
-            return Promise.resolve([]);
-          }),
-        })),
+    select: vi.fn().mockImplementation(() => ({
+      from: vi.fn().mockImplementation((table: unknown) => ({
+        where: vi.fn().mockImplementation(() => {
+          if (table === batchAdmins) {
+            const total = adminsStore.filter(
+              (a) => a.batchId === BATCH_ID,
+            ).length;
+            return Promise.resolve([{ total }]);
+          }
+          if (table === paceGroups) {
+            const total = paceGroupsStore.filter(
+              (pg) => pg.batchId === BATCH_ID && !pg.archived,
+            ).length;
+            return Promise.resolve([{ total }]);
+          }
+          if (table === batchMemberships) {
+            const total = membershipsStore.filter(
+              (m) =>
+                m.batchId === BATCH_ID &&
+                ['approved', 'active', 'grace'].includes(m.status),
+            ).length;
+            return Promise.resolve([{ total }]);
+          }
+          if (table === telegramChats) {
+            const total = telegramChatsStore.filter(
+              (t) => t.batchId === BATCH_ID && t.status === 'active',
+            ).length;
+            return Promise.resolve([{ total }]);
+          }
+          // Default to querying batches (supports optional .for('update'))
+          const rows =
+            batchStore && batchStore.id === BATCH_ID ? [batchStore] : [];
+          return {
+            for: vi.fn().mockResolvedValue(rows),
+            then: (
+              onfulfilled?: (val: unknown) => unknown,
+              onrejected?: (err: unknown) => unknown,
+            ) => Promise.resolve(rows).then(onfulfilled, onrejected),
+          };
+        }),
       })),
+    })),
     update: vi.fn().mockImplementation(() => ({
       set: vi
         .fn()
@@ -125,6 +143,7 @@ describe('EMF-83 Registration Gate Validation', () => {
       { id: 'm-1', batchId: BATCH_ID, status: 'active' },
       { id: 'm-2', batchId: BATCH_ID, status: 'approved' },
     ];
+    telegramChatsStore = [{ batchId: BATCH_ID, status: 'active' }];
 
     mockExecutor = createMockExecutor();
 
@@ -134,6 +153,9 @@ describe('EMF-83 Registration Gate Validation', () => {
     );
     mockDbUpdate.mockImplementation((...args: unknown[]) =>
       mockExecutor.update(...(args as Parameters<typeof mockExecutor.update>)),
+    );
+    mockDbTransaction.mockImplementation(
+      (cb: (tx: typeof mockExecutor) => unknown) => cb(mockExecutor),
     );
   });
 

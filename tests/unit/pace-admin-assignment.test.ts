@@ -22,8 +22,10 @@ type SelectChain = {
   where: () => SelectChain;
   innerJoin: () => SelectChain;
   leftJoin: () => SelectChain;
+  for: () => SelectChain;
   limit: () => Promise<unknown[]>;
   orderBy: () => Promise<unknown[]>;
+  then: Promise<unknown[]>['then'];
 };
 
 function createSelectChain(result: unknown[]): SelectChain {
@@ -32,8 +34,11 @@ function createSelectChain(result: unknown[]): SelectChain {
     where: () => chain,
     innerJoin: () => chain,
     leftJoin: () => chain,
+    for: () => chain,
     limit: () => Promise.resolve(result),
     orderBy: () => Promise.resolve(result),
+    then: (onfulfilled, onrejected) =>
+      Promise.resolve(result).then(onfulfilled, onrejected),
   };
   return chain;
 }
@@ -79,7 +84,9 @@ describe('Pace Admin Assignment Service', () => {
   });
 
   it('throws PACE_GROUP_NOT_FOUND when target pace group does not exist', async () => {
-    vi.mocked(db.select).mockReturnValue(createSelectChain([]) as never);
+    vi.mocked(db.transaction).mockImplementation((async (
+      callback: (tx: unknown) => unknown,
+    ) => callback(createTransaction([[]], []))) as never);
 
     await expect(
       assignPaceAdmin(
@@ -90,12 +97,12 @@ describe('Pace Admin Assignment Service', () => {
   });
 
   it('throws PROFILE_NOT_FOUND when assigned user profile does not exist', async () => {
-    vi.mocked(db.select).mockReturnValue(
-      createSelectChain([{ id: GROUP_ID }]) as never,
-    );
     vi.mocked(db.transaction).mockImplementation((async (
       callback: (tx: unknown) => unknown,
-    ) => callback(createTransaction([[], []], []))) as never);
+    ) =>
+      callback(
+        createTransaction([[{ id: GROUP_ID }], [{ id: GROUP_ID }], []], []),
+      )) as never);
 
     await expect(
       assignPaceAdmin(
@@ -106,9 +113,6 @@ describe('Pace Admin Assignment Service', () => {
   });
 
   it('allows different profiles to be assigned to the same group', async () => {
-    vi.mocked(db.select).mockReturnValue(
-      createSelectChain([{ id: GROUP_ID }]) as never,
-    );
     let insertNumber = 0;
     vi.mocked(db.transaction).mockImplementation((async (
       callback: (tx: unknown) => unknown,
@@ -116,7 +120,12 @@ describe('Pace Admin Assignment Service', () => {
       insertNumber += 1;
       return callback(
         createTransaction(
-          [[{ id: `profile-${insertNumber}` }], []],
+          [
+            [{ id: GROUP_ID }],
+            [{ id: GROUP_ID }],
+            [{ id: `profile-${insertNumber}` }],
+            [],
+          ],
           [
             {
               id: `assignment-${insertNumber}`,
@@ -144,15 +153,17 @@ describe('Pace Admin Assignment Service', () => {
   });
 
   it('rejects a repeated profile/group assignment', async () => {
-    vi.mocked(db.select).mockReturnValue(
-      createSelectChain([{ id: GROUP_ID }]) as never,
-    );
     vi.mocked(db.transaction).mockImplementation((async (
       callback: (tx: unknown) => unknown,
     ) =>
       callback(
         createTransaction(
-          [[{ id: PROFILE_ONE_ID }], [{ id: 'existing-assignment' }]],
+          [
+            [{ id: GROUP_ID }],
+            [{ id: GROUP_ID }],
+            [{ id: PROFILE_ONE_ID }],
+            [{ id: 'existing-assignment' }],
+          ],
           [],
         ),
       )) as never);
@@ -166,17 +177,23 @@ describe('Pace Admin Assignment Service', () => {
   });
 
   it('maps a concurrent unique-constraint collision to a duplicate error', async () => {
-    vi.mocked(db.select).mockReturnValue(
-      createSelectChain([{ id: GROUP_ID }]) as never,
-    );
     vi.mocked(db.transaction).mockImplementation((async (
       callback: (tx: unknown) => unknown,
     ) =>
       callback(
-        createTransaction([[{ id: PROFILE_ONE_ID }], []], [], {
-          code: '23505',
-          constraint: 'pace_admin_profile_group_unique',
-        }),
+        createTransaction(
+          [
+            [{ id: GROUP_ID }],
+            [{ id: GROUP_ID }],
+            [{ id: PROFILE_ONE_ID }],
+            [],
+          ],
+          [],
+          {
+            code: '23505',
+            constraint: 'pace_admin_profile_group_unique',
+          },
+        ),
       )) as never);
 
     await expect(
@@ -225,6 +242,7 @@ describe('Pace Admin Assignment Service', () => {
     const tx = createTransaction(
       [
         [{ id: 'assignment-1', paceGroupId: GROUP_ID }],
+        [{ id: GROUP_ID }],
         [
           {
             id: 'assignment-1',

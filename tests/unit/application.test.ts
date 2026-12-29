@@ -10,9 +10,10 @@ import {
 import { applications } from '@/db/schema/applications';
 import { getTableConfig } from 'drizzle-orm/pg-core';
 
-import { createBatchMembership } from '@/lib/services/membership';
-
-import { createHandoffRecord } from '@/lib/services/application/handoff';
+import {
+  createBatchMembership,
+  activateApproved,
+} from '@/lib/services/membership';
 
 import { addToWaitlist } from '@/lib/services/application/waitlist';
 
@@ -25,11 +26,12 @@ vi.mock('@/lib/services/membership', async (importOriginal) => {
   return {
     ...actual,
     createBatchMembership: vi.fn(),
+    activateApproved: vi.fn(),
   };
 });
 
-vi.mock('@/lib/services/application/handoff', () => ({
-  createHandoffRecord: vi.fn(),
+vi.mock('@/lib/services/pace-groups/placement', () => ({
+  assignMemberToPaceGroup: vi.fn(),
 }));
 
 vi.mock('@/lib/services/application/waitlist', () => ({
@@ -38,6 +40,12 @@ vi.mock('@/lib/services/application/waitlist', () => ({
 
 const dbTx = {
   query: {
+    profiles: {
+      findFirst: vi.fn(),
+    },
+    paceGroups: {
+      findFirst: vi.fn(),
+    },
     batchMemberships: {
       findFirst: vi.fn(),
     },
@@ -100,10 +108,7 @@ describe('Application Validation Schema', () => {
   });
 
   it('rejects invalid pace_group values', () => {
-    const parsed = createApplicationSchema.safeParse({
-      ...validPayload,
-      paceGroup: '15',
-    });
+    const parsed = paceGroupPreferenceSchema.safeParse('15');
 
     expect(parsed.success).toBe(false);
   });
@@ -138,11 +143,12 @@ describe('Application Validation Schema', () => {
     ).toBe(false);
   });
 
-  it('rejects invalid email', () => {
+  it('rejects setting both preferredPaceGroupId and requestedPagesPerDay', () => {
     expect(
       createApplicationSchema.safeParse({
         ...validPayload,
-        email: 'not-an-email',
+        preferredPaceGroupId: '123e4567-e89b-12d3-a456-426614174001',
+        requestedPagesPerDay: 10,
       }).success,
     ).toBe(false);
   });
@@ -197,16 +203,19 @@ describe('Application Service - createApplication', () => {
     vi.mocked(db.transaction).mockImplementation(
       (cb: unknown) => (cb as (tx: unknown) => unknown)(dbTx) as never,
     );
+
+    vi.mocked(dbTx.query.profiles.findFirst).mockResolvedValue({
+      id: 'profile-123',
+      telegramUserId: BigInt(123456789),
+      telegramUsername: 'janedoe',
+    } as never);
   });
 
   const validAppInput = {
     firstName: 'Jane',
     fatherName: 'Doe',
-    email: 'jane@example.com',
-    telegramUsername: 'janedoe',
     phoneNumber: '0911234567',
     batchId: '123e4567-e89b-12d3-a456-426614174000',
-    paceGroup: '20' as const,
   };
 
   const mockBatch = {
@@ -282,15 +291,12 @@ describe('Application Service - createApplication', () => {
       }),
     } as unknown as ReturnType<typeof dbTx.insert>);
 
-    const result = await createApplication(
-      'profile-123',
-      'jane@example.com',
-      validAppInput,
-    );
+    const result = await createApplication('profile-123', validAppInput);
 
     expect(result).toEqual({
       application: insertedRecord,
-      outcome: 'approved',
+      outcome: 'active',
+      placed: false,
     });
 
     expect(createBatchMembership).toHaveBeenCalledWith(
@@ -300,17 +306,18 @@ describe('Application Service - createApplication', () => {
       dbTx,
     );
 
-    expect(createHandoffRecord).toHaveBeenCalledWith(
-      {
-        applicationId: insertedRecord.id,
-      },
+    expect(activateApproved).toHaveBeenCalledWith(
+      'profile-123',
+      validAppInput.batchId,
+      null,
+      'Activated: Telegram identity verified at application',
       dbTx,
     );
 
     expect(addToWaitlist).not.toHaveBeenCalled();
   });
 
-  it('always auto-approves and issues handoff when registration is open and capacity remains', async () => {
+  it('always auto-approves and activates when registration is open and capacity remains', async () => {
     mockBatchQueries(
       {
         ...mockBatch,
@@ -337,15 +344,12 @@ describe('Application Service - createApplication', () => {
       }),
     } as unknown as ReturnType<typeof dbTx.insert>);
 
-    const result = await createApplication(
-      'profile-123',
-      'jane@example.com',
-      validAppInput,
-    );
+    const result = await createApplication('profile-123', validAppInput);
 
     expect(result).toEqual({
       application: insertedRecord,
-      outcome: 'approved',
+      outcome: 'active',
+      placed: false,
     });
 
     expect(createBatchMembership).toHaveBeenCalledWith(
@@ -355,32 +359,35 @@ describe('Application Service - createApplication', () => {
       dbTx,
     );
 
-    expect(createHandoffRecord).toHaveBeenCalledWith(
-      {
-        applicationId: insertedRecord.id,
-      },
+    expect(activateApproved).toHaveBeenCalledWith(
+      'profile-123',
+      validAppInput.batchId,
+      null,
+      'Activated: Telegram identity verified at application',
       dbTx,
     );
 
     expect(addToWaitlist).not.toHaveBeenCalled();
   });
 
-  it('rejects application when submitted email does not match authenticated user email', async () => {
+  it('rejects application when profile lacks a verified Telegram identity', async () => {
+    mockBatchQueries(mockBatch, 0);
+    vi.mocked(dbTx.query.profiles.findFirst).mockResolvedValue({
+      id: 'profile-123',
+      telegramUserId: null,
+      telegramUsername: null,
+    } as never);
+
     await expect(
-      createApplication('profile-123', 'actual_user@example.com', {
-        ...validAppInput,
-        email: 'spoofed@example.com',
-      }),
-    ).rejects.toThrow(
-      'Submitted email does not match authenticated user email.',
-    );
+      createApplication('profile-123', validAppInput),
+    ).rejects.toThrow('Open the application from Telegram.');
   });
 
   it('throws ApplicationError if batch is not found', async () => {
     mockBatchQueries(null);
 
     await expect(
-      createApplication('profile-123', 'jane@example.com', validAppInput),
+      createApplication('profile-123', validAppInput),
     ).rejects.toThrow(
       "Batch '123e4567-e89b-12d3-a456-426614174000' not found.",
     );
@@ -401,7 +408,7 @@ describe('Application Service - createApplication', () => {
     });
 
     await expect(
-      createApplication('profile-123', 'jane@example.com', validAppInput),
+      createApplication('profile-123', validAppInput),
     ).rejects.toThrow(
       'You already have an active application or membership for a batch.',
     );
@@ -434,15 +441,12 @@ describe('Application Service - createApplication', () => {
       }),
     } as unknown as ReturnType<typeof dbTx.insert>);
 
-    const result = await createApplication(
-      'profile-123',
-      'jane@example.com',
-      validAppInput,
-    );
+    const result = await createApplication('profile-123', validAppInput);
 
     expect(result).toEqual({
       application: insertedRecord,
       outcome: 'waitlisted',
+      placed: false,
     });
 
     expect(addToWaitlist).toHaveBeenCalledWith(
@@ -453,7 +457,7 @@ describe('Application Service - createApplication', () => {
 
     expect(createBatchMembership).not.toHaveBeenCalled();
 
-    expect(createHandoffRecord).not.toHaveBeenCalled();
+    expect(activateApproved).not.toHaveBeenCalled();
   });
 
   it("allows re-application when user membership is in terminal status 'rejected'", async () => {
@@ -477,15 +481,12 @@ describe('Application Service - createApplication', () => {
       }),
     } as unknown as ReturnType<typeof dbTx.insert>);
 
-    const result = await createApplication(
-      'profile-123',
-      'jane@example.com',
-      validAppInput,
-    );
+    const result = await createApplication('profile-123', validAppInput);
 
     expect(result).toEqual({
       application: updatedAppRecord,
-      outcome: 'approved',
+      outcome: 'active',
+      placed: false,
     });
 
     expect(createBatchMembership).toHaveBeenCalled();
@@ -512,15 +513,12 @@ describe('Application Service - createApplication', () => {
       }),
     } as unknown as ReturnType<typeof dbTx.insert>);
 
-    const result = await createApplication(
-      'profile-123',
-      'jane@example.com',
-      validAppInput,
-    );
+    const result = await createApplication('profile-123', validAppInput);
 
     expect(result).toEqual({
       application: updatedAppRecord,
-      outcome: 'approved',
+      outcome: 'active',
+      placed: false,
     });
   });
 });

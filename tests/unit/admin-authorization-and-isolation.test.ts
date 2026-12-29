@@ -15,10 +15,11 @@ const mockFindFirstMembership = vi.fn();
 const mockSelect = vi.fn();
 const mockUpdate = vi.fn();
 
-vi.mock('@/db', () => ({
-  db: {
+vi.mock('@/db', () => {
+  const dbMock = {
     select: (...args: unknown[]) => mockSelect(...args),
     update: (...args: unknown[]) => mockUpdate(...args),
+    transaction: async (cb: (tx: unknown) => unknown) => cb(dbMock),
     query: {
       batchAdmins: {
         findFirst: (...args: unknown[]) => mockFindFirstBatchAdmin(...args),
@@ -44,8 +45,9 @@ vi.mock('@/db', () => ({
         findFirst: (...args: unknown[]) => mockFindFirstMembership(...args),
       },
     },
-  },
-}));
+  };
+  return { db: dbMock };
+});
 
 const mockGetCurrentUser = vi.fn();
 vi.mock('@/lib/auth/session', () => ({
@@ -369,6 +371,29 @@ describe('Admin Authorization & Data Isolation Security Suite', () => {
         profileId: BATCH_1_ADMIN_USER.profile.id,
       });
 
+      const gateResults = [
+        [{ id: BATCH_1_ID, maxMembers: 10, registrationOpen: false }],
+        [{ total: 1 }],
+        [{ total: 1 }],
+        [{ total: 0 }],
+        [{ maxMembers: 10 }],
+        [{ total: 1 }],
+      ];
+      mockSelect.mockImplementation(() => ({
+        from: vi.fn().mockImplementation(() => ({
+          where: vi.fn().mockImplementation(() => {
+            const rows = gateResults.shift() ?? [];
+            return {
+              for: vi.fn().mockResolvedValue(rows),
+              then: (
+                onfulfilled?: (val: unknown) => unknown,
+                onrejected?: (err: unknown) => unknown,
+              ) => Promise.resolve(rows).then(onfulfilled, onrejected),
+            };
+          }),
+        })),
+      }));
+
       mockUpdate.mockReturnValueOnce({
         set: vi.fn().mockReturnValueOnce({
           where: vi.fn().mockReturnValueOnce({
@@ -391,6 +416,18 @@ describe('Admin Authorization & Data Isolation Security Suite', () => {
 
     it('toggleRegistrationAction permits super admin to toggle registration', async () => {
       mockGetCurrentUser.mockReturnValueOnce(SUPER_ADMIN_USER);
+
+      mockSelect.mockImplementationOnce(() => ({
+        from: vi.fn().mockImplementation(() => ({
+          where: vi.fn().mockImplementation(() => ({
+            for: vi
+              .fn()
+              .mockResolvedValue([
+                { id: BATCH_1_ID, maxMembers: 10, registrationOpen: true },
+              ]),
+          })),
+        })),
+      }));
 
       mockUpdate.mockReturnValueOnce({
         set: vi.fn().mockReturnValueOnce({

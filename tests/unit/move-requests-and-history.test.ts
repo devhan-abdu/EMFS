@@ -77,6 +77,7 @@ describe('Pending Move Requests & History Service', () => {
         select: vi.fn().mockImplementation(() => ({
           from: vi.fn().mockImplementation(() => ({
             where: vi.fn().mockImplementation(() => ({
+              for: vi.fn().mockResolvedValue([]),
               limit: vi.fn().mockImplementation(() => {
                 selectCount++;
                 // 1. Batch check
@@ -140,6 +141,7 @@ describe('Pending Move Requests & History Service', () => {
         select: vi.fn().mockImplementation(() => ({
           from: vi.fn().mockImplementation(() => ({
             where: vi.fn().mockImplementation(() => ({
+              for: vi.fn().mockResolvedValue([]),
               limit: vi.fn().mockImplementation(() => {
                 selectCount++;
                 if (selectCount === 1)
@@ -248,6 +250,7 @@ describe('Pending Move Requests & History Service', () => {
         select: vi.fn().mockImplementation(() => ({
           from: vi.fn().mockImplementation(() => ({
             where: vi.fn().mockImplementation(() => ({
+              for: vi.fn().mockResolvedValue([]),
               limit: vi.fn().mockImplementation(() => {
                 selectCount++;
                 // 1. Move request check
@@ -320,8 +323,8 @@ describe('Pending Move Requests & History Service', () => {
       expect(result.audit.moveReason).toBe('Approved move request');
       expect(result.audit.movedBy).toBe(MOCK_ACTOR_ID);
 
-      // Verify old membership was closed and request status was updated
-      expect(mockTx.update).toHaveBeenCalledTimes(5);
+      // Verify old membership was closed, assignment closed, and request status updated
+      expect(mockTx.update).toHaveBeenCalledTimes(3);
       // Verify new membership and audit record were inserted
       expect(mockTx.insert).toHaveBeenCalledTimes(2);
     });

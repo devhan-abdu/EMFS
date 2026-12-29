@@ -130,7 +130,9 @@ function createMockBulkTx(options: {
           if (selectCallCount === 4) {
             return Promise.resolve(existingActiveMemberships);
           }
-          return Promise.resolve([]);
+          return {
+            for: vi.fn().mockResolvedValue([]),
+          };
         }),
       })),
     };
@@ -221,8 +223,8 @@ describe('Bulk Member Placement Operations', () => {
     expect(result.results[1].fromPaceGroupId).toBeNull();
     expect(result.results[1].toPaceGroupId).toBe(MOCK_TARGET_GROUP_ID);
 
-    // The target group is locked before allocating owners.
-    expect(tx.update).toHaveBeenCalledTimes(1);
+    // Target group locking now uses SELECT ... FOR UPDATE instead of UPDATE.
+    expect(tx.update).toHaveBeenCalledTimes(0);
     // 2 inserts: memberships and audits
     expect(tx.insert).toHaveBeenCalledTimes(2);
   });
@@ -265,8 +267,8 @@ describe('Bulk Member Placement Operations', () => {
     expect(item2?.fromPaceGroupId).toBe(MOCK_OLD_GROUP_ID);
     expect(item2?.previousMembershipId).toBe('pgm-old-2');
 
-    // Closed old membership for Profile 2
-    expect(tx.update).toHaveBeenCalledTimes(4);
+    // Closed old membership for Profile 2 + closed pace member assignment
+    expect(tx.update).toHaveBeenCalledTimes(2);
     expect(tx.insert).toHaveBeenCalledTimes(2);
   });
 
@@ -445,7 +447,7 @@ describe('Bulk Member Placement Operations', () => {
       tx as never,
     );
 
-    expect(tx.update).toHaveBeenCalledTimes(4);
+    expect(tx.update).toHaveBeenCalledTimes(2);
     const insertedMemberships = tx.getInsertedMemberships() as Array<{
       profileId: string;
       batchId: string;

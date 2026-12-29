@@ -216,6 +216,7 @@ describe('Member Placement Security, Concurrency & Invariant Suite (20 Scenarios
       select: vi.fn().mockImplementation(() => ({
         from: vi.fn().mockImplementation(() => ({
           where: vi.fn().mockImplementation(() => ({
+            for: vi.fn().mockResolvedValue([]),
             limit: vi.fn().mockImplementation(() => {
               selectCount++;
               if (selectCount === 1)
@@ -255,6 +256,7 @@ describe('Member Placement Security, Concurrency & Invariant Suite (20 Scenarios
       select: vi.fn().mockImplementation(() => ({
         from: vi.fn().mockImplementation(() => ({
           where: vi.fn().mockImplementation(() => ({
+            for: vi.fn().mockResolvedValue([]),
             limit: vi.fn().mockImplementation(() => {
               selectCount++;
               if (selectCount === 1)
@@ -289,6 +291,7 @@ describe('Member Placement Security, Concurrency & Invariant Suite (20 Scenarios
       select: vi.fn().mockImplementation(() => ({
         from: vi.fn().mockImplementation(() => ({
           where: vi.fn().mockImplementation(() => ({
+            for: vi.fn().mockResolvedValue([]),
             limit: vi.fn().mockImplementation(() => {
               selectCount++;
               if (selectCount === 1)
@@ -324,6 +327,7 @@ describe('Member Placement Security, Concurrency & Invariant Suite (20 Scenarios
       select: vi.fn().mockImplementation(() => ({
         from: vi.fn().mockImplementation(() => ({
           where: vi.fn().mockImplementation(() => ({
+            for: vi.fn().mockResolvedValue([]),
             limit: vi.fn().mockImplementation(() => {
               selectCount++;
               if (selectCount === 1)
@@ -367,6 +371,7 @@ describe('Member Placement Security, Concurrency & Invariant Suite (20 Scenarios
       select: vi.fn().mockImplementation(() => ({
         from: vi.fn().mockImplementation(() => ({
           where: vi.fn().mockImplementation(() => ({
+            for: vi.fn().mockResolvedValue([]),
             limit: vi.fn().mockImplementation(() => {
               selectCount++;
               if (selectCount === 1)
@@ -421,6 +426,7 @@ describe('Member Placement Security, Concurrency & Invariant Suite (20 Scenarios
       select: vi.fn().mockImplementation(() => ({
         from: vi.fn().mockImplementation(() => ({
           where: vi.fn().mockImplementation(() => ({
+            for: vi.fn().mockResolvedValue([]),
             limit: vi.fn().mockImplementation(() => {
               selectCount++;
               if (selectCount === 1)
@@ -533,6 +539,7 @@ describe('Member Placement Security, Concurrency & Invariant Suite (20 Scenarios
       select: vi.fn().mockImplementation(() => ({
         from: vi.fn().mockImplementation(() => ({
           where: vi.fn().mockImplementation(() => ({
+            for: vi.fn().mockResolvedValue([]),
             limit: vi.fn().mockImplementation(() => {
               selectCount++;
               if (selectCount === 1)
@@ -569,7 +576,7 @@ describe('Member Placement Security, Concurrency & Invariant Suite (20 Scenarios
     );
 
     // Old membership closed before new inserted
-    expect(updateSpy).toHaveBeenCalledTimes(4);
+    expect(updateSpy).toHaveBeenCalledTimes(2);
     expect(insertSpy).toHaveBeenCalledTimes(2); // new membership + audit
   });
 
@@ -582,6 +589,7 @@ describe('Member Placement Security, Concurrency & Invariant Suite (20 Scenarios
       select: vi.fn().mockImplementation(() => ({
         from: vi.fn().mockImplementation(() => ({
           where: vi.fn().mockImplementation(() => ({
+            for: vi.fn().mockResolvedValue([]),
             limit: vi.fn().mockImplementation(() => {
               insertCount++;
               if (insertCount === 1)
@@ -657,6 +665,7 @@ describe('Member Placement Security, Concurrency & Invariant Suite (20 Scenarios
       select: vi.fn().mockImplementation(() => ({
         from: vi.fn().mockImplementation(() => ({
           where: vi.fn().mockImplementation(() => ({
+            for: vi.fn().mockResolvedValue([]),
             limit: vi.fn().mockImplementation(() => {
               selectCount++;
               if (selectCount === 1)
@@ -713,6 +722,7 @@ describe('Member Placement Security, Concurrency & Invariant Suite (20 Scenarios
       select: vi.fn().mockImplementation(() => ({
         from: vi.fn().mockImplementation(() => ({
           where: vi.fn().mockImplementation(() => ({
+            for: vi.fn().mockResolvedValue([]),
             limit: vi.fn().mockImplementation(() => {
               return Promise.resolve([
                 {
@@ -763,8 +773,6 @@ describe('Member Placement Security, Concurrency & Invariant Suite (20 Scenarios
     );
 
     expect(updatedTables).toEqual([
-      'paceGroups',
-      'paceGroups',
       'paceGroupMemberships',
       'paceMemberAssignments',
     ]);

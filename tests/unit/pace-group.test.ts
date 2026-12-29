@@ -36,7 +36,7 @@ function createTransactionSelectChain(result: unknown[]) {
   const chain = {
     from: () => chain,
     where: () => chain,
-    limit: () => Promise.resolve(result),
+    limit: () => chain,
     for: () => chain,
     then<TResult1 = unknown[], TResult2 = never>(
       onfulfilled?:

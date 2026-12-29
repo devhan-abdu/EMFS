@@ -83,6 +83,7 @@ function createMockTx(options: {
   const selectChain = {
     innerJoin: vi.fn(() => selectChain),
     where: vi.fn(() => selectChain),
+    for: vi.fn(() => selectChain),
     limit: vi.fn().mockImplementation(() => {
       selectCallCount++;
       if (selectCallCount === 1) {
@@ -199,7 +200,7 @@ describe('Individual Member Placement Service', () => {
       expect(result.audit.toPaceGroupId).toBe(MOCK_GROUP_1_ID);
       expect(result.audit.moveReason).toBe('Initial placement');
       expect(tx.insert).toHaveBeenCalledTimes(2);
-      expect(tx.update).toHaveBeenCalledTimes(1);
+      expect(tx.update).toHaveBeenCalledTimes(0);
     });
 
     it('throws BATCH_NOT_FOUND when batch does not exist', async () => {
@@ -349,7 +350,7 @@ describe('Individual Member Placement Service', () => {
 
       expect(result.previousMembershipId).toBe('pgm-old');
       expect(result.newMembership.status).toBe('active');
-      expect(tx.update).toHaveBeenCalledTimes(4);
+      expect(tx.update).toHaveBeenCalledTimes(2);
       expect(tx.insert).toHaveBeenCalledTimes(2);
     });
 

@@ -27,6 +27,11 @@ export async function POST(request: Request) {
     return new Response('Webhook secret not configured', { status: 500 });
   }
 
+  if (!process.env.TELEGRAM_BOT_TOKEN) {
+    console.error('TELEGRAM_BOT_TOKEN is missing');
+    return new Response('Bot token not configured', { status: 500 });
+  }
+
   try {
     const handler = (g.__tgWebhookHandler ??= webhookCallback(
       getBot(),
