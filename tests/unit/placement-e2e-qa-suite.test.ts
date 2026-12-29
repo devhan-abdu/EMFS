@@ -409,6 +409,7 @@ describe('Comprehensive End-to-End QA & Security Suite: Member Placement & Group
         select: vi.fn().mockImplementation(() => ({
           from: vi.fn().mockImplementation(() => ({
             where: vi.fn().mockImplementation(() => ({
+              for: vi.fn().mockResolvedValue([]),
               limit: vi.fn().mockImplementation(() => {
                 selectCount++;
                 if (selectCount === 1)
@@ -474,7 +475,7 @@ describe('Comprehensive End-to-End QA & Security Suite: Member Placement & Group
                   { profileId: MEMBER_2_ID },
                 ]);
               if (selectCount === 4) return Promise.resolve([]);
-              return Promise.resolve([]);
+              return { for: vi.fn().mockResolvedValue([]) };
             }),
           })),
         })),
@@ -522,6 +523,7 @@ describe('Comprehensive End-to-End QA & Security Suite: Member Placement & Group
         select: vi.fn().mockImplementation(() => ({
           from: vi.fn().mockImplementation(() => ({
             where: vi.fn().mockImplementation(() => ({
+              for: vi.fn().mockResolvedValue([]),
               limit: vi.fn().mockImplementation(() => {
                 selectCount++;
                 if (selectCount === 1)
@@ -566,7 +568,7 @@ describe('Comprehensive End-to-End QA & Security Suite: Member Placement & Group
       expect(result.audit.fromPaceGroupId).toBe(GROUP_10_ID);
       expect(result.audit.toPaceGroupId).toBe(GROUP_20_ID);
       expect(result.newMembership.paceGroupId).toBe(GROUP_20_ID);
-      expect(updateMock).toHaveBeenCalledTimes(4);
+      expect(updateMock).toHaveBeenCalledTimes(2);
     });
 
     // 17. Cancel confirmation: client action aborts with 0 DB writes
@@ -633,6 +635,7 @@ describe('Comprehensive End-to-End QA & Security Suite: Member Placement & Group
         select: vi.fn().mockImplementation(() => ({
           from: vi.fn().mockImplementation(() => ({
             where: vi.fn().mockImplementation(() => ({
+              for: vi.fn().mockResolvedValue([]),
               limit: vi.fn().mockImplementation(() => {
                 approveSelectCount++;
                 if (approveSelectCount === 1)
@@ -680,7 +683,7 @@ describe('Comprehensive End-to-End QA & Security Suite: Member Placement & Group
         mockApproveTx as never,
       );
       expect(approveResult.status).toBe('approved');
-      expect(mockApproveTx.update).toHaveBeenCalledTimes(5);
+      expect(mockApproveTx.update).toHaveBeenCalledTimes(3);
 
       // 21. Reject workflow
       const mockRejectTx = {
@@ -836,6 +839,7 @@ describe('Comprehensive End-to-End QA & Security Suite: Member Placement & Group
         select: vi.fn().mockImplementation(() => ({
           from: vi.fn().mockImplementation(() => ({
             where: vi.fn().mockImplementation(() => ({
+              for: vi.fn().mockResolvedValue([]),
               limit: vi.fn().mockImplementation(() => {
                 selectCount++;
                 if (selectCount === 1)
@@ -1035,6 +1039,7 @@ describe('Comprehensive End-to-End QA & Security Suite: Member Placement & Group
         select: vi.fn().mockImplementation(() => ({
           from: vi.fn().mockImplementation(() => ({
             where: vi.fn().mockImplementation(() => ({
+              for: vi.fn().mockResolvedValue([]),
               limit: vi.fn().mockImplementation(() => {
                 selectCount++;
                 if (selectCount === 1)

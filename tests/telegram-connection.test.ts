@@ -65,7 +65,7 @@ describe('consumeLinkCode', () => {
       selects: [[batchRecord]],
       first: {
         telegramLinkCodes: [linkCode],
-        telegramChats: [undefined, { id: CHAT_ROW_ID }],
+        telegramChats: [undefined, { id: CHAT_ROW_ID, status: 'active' }],
       },
     });
     await expect(consumeLinkCode(executor, baseInput)).rejects.toMatchObject({
@@ -270,21 +270,39 @@ describe('getConnection', () => {
 
 describe('disconnect', () => {
   it('reports whether a link was removed', async () => {
+    const api = { leaveChat: vi.fn().mockResolvedValue(undefined) };
     expect(
       await disconnect(
-        makeFakeExecutor({ deletes: [[{ id: 'x' }]] }),
+        makeFakeExecutor({
+          first: {
+            telegramChats: [
+              { id: CHAT_ROW_ID, chatId: CHAT_ID, status: 'active' },
+            ],
+          },
+        }),
+        api,
         BATCH_ID,
       ),
     ).toBe(true);
     expect(
-      await disconnect(makeFakeExecutor({ deletes: [[]] }), BATCH_ID),
+      await disconnect(
+        makeFakeExecutor({ first: { telegramChats: [undefined] } }),
+        api,
+        BATCH_ID,
+      ),
     ).toBe(false);
   });
 });
 
 describe('applyBotMembershipChange', () => {
   it('marks the chat bot_removed when the bot left', async () => {
-    const executor = makeFakeExecutor();
+    const executor = makeFakeExecutor({
+      first: {
+        telegramChats: [
+          { id: CHAT_ROW_ID, batchId: BATCH_ID, canManageTopics: true },
+        ],
+      },
+    });
     await applyBotMembershipChange(executor, CHAT_ID, {
       status: 'kicked',
       canManageTopics: false,

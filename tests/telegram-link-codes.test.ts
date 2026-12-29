@@ -1,8 +1,10 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   createLinkCode,
   generateLinkCode,
 } from '../lib/services/telegram/link-codes';
+
+vi.mock('@/db', () => ({ db: {} }));
 import { TelegramConnectionError } from '../lib/services/telegram/errors';
 import {
   LINK_CODE_ALPHABET,
@@ -45,7 +47,7 @@ describe('createLinkCode', () => {
   it('stores a code that expires after the configured TTL', async () => {
     const now = new Date('2026-10-18T10:00:00Z');
     const executor = makeFakeExecutor({
-      first: { batches: [{ id: BATCH_ID }] },
+      selects: [[{ id: BATCH_ID }], []],
       inserts: [[{ code: 'ABCD2345' }]],
     });
 

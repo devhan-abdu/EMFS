@@ -8,13 +8,15 @@ import {
   type Role,
 } from '../lib/auth/authorize';
 import * as sessionModule from '../lib/auth/session';
-// import { db } from '@/db';
+import { db } from '@/db';
 
 vi.mock('server-only', () => ({}));
 vi.mock('@/db', () => ({
   db: {
     query: {
       batchMemberships: { findFirst: vi.fn() },
+      batchAdmins: { findMany: vi.fn().mockResolvedValue([]) },
+      paceAdminAssignments: { findMany: vi.fn().mockResolvedValue([]) },
     },
   },
 }));
@@ -25,6 +27,8 @@ vi.mock('../lib/auth/session', () => ({
 describe('requireRole & requireSuperAdmin', () => {
   beforeEach(() => {
     vi.resetAllMocks();
+    vi.mocked(db.query.batchAdmins.findMany).mockResolvedValue([]);
+    vi.mocked(db.query.paceAdminAssignments.findMany).mockResolvedValue([]);
   });
 
   it('throws UNAUTHENTICATED when no user is signed in', async () => {
