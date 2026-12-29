@@ -81,7 +81,7 @@ export async function getMemberGroupInfo(
     batchStartDate: context.batch.startDate
       ? toDateKey(context.batch.startDate)
       : null,
-    readingDaysPerWeek: context.batch.readingDaysPerWeek,
+    readingDaysPerWeek: context.batch.readingDays.length,
     paceGroupName: context.paceGroup.name,
     paceGroupMinPages: context.paceGroup.minPages,
     paceGroupMaxPages: context.paceGroup.maxPages,

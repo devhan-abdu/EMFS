@@ -63,7 +63,7 @@ const activeContext = {
     id: '550e8400-e29b-41d4-a716-446655440030',
     name: 'Batch 5',
     startDate: '2026-10-01',
-    readingDaysPerWeek: 6,
+    readingDays: [1, 2, 3, 4, 5, 6],
   },
   paceGroup: {
     id: '550e8400-e29b-41d4-a716-446655440040',
