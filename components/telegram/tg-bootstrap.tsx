@@ -41,20 +41,23 @@ export function TgBootstrap({
         return;
       }
 
-      const applicationPath = getApplicationPathFromStartParam(
-        wa.initDataUnsafe?.start_param,
-      );
-      const applicationBatchId = getApplicationBatchIdFromStartParam(
-        wa.initDataUnsafe?.start_param,
-      );
+      const rawStartParam = wa.initDataUnsafe?.start_param;
+      const applicationPath = getApplicationPathFromStartParam(rawStartParam);
+      const applicationBatchId =
+        getApplicationBatchIdFromStartParam(rawStartParam);
+      const retryStartParam = applicationBatchId
+        ? `apply_${applicationBatchId}`
+        : applicationPath
+          ? rawStartParam
+          : undefined;
 
       wa.ready();
       wa.expand();
 
       if (!wa.initData) {
         if (publicEntry && !applicationPath) return;
-        if (publicEntry && applicationBatchId) {
-          setFallbackStartParam(`apply_${applicationBatchId}`);
+        if (publicEntry && retryStartParam) {
+          setFallbackStartParam(retryStartParam);
         }
         setError(
           'Telegram did not provide sign-in data. Reopen this page from the Mini App.',
@@ -74,8 +77,8 @@ export function TgBootstrap({
       } catch {
         if (cancelled) return;
         if (publicEntry && !applicationPath) return;
-        if (publicEntry && applicationBatchId) {
-          setFallbackStartParam(`apply_${applicationBatchId}`);
+        if (publicEntry && retryStartParam) {
+          setFallbackStartParam(retryStartParam);
         }
         setError('Could not reach the sign-in service. Try again.');
         return;
@@ -84,8 +87,8 @@ export function TgBootstrap({
 
       if (!res.ok) {
         if (publicEntry && !applicationPath) return;
-        if (publicEntry && applicationBatchId) {
-          setFallbackStartParam(`apply_${applicationBatchId}`);
+        if (publicEntry && retryStartParam) {
+          setFallbackStartParam(retryStartParam);
         }
         setError(
           'Telegram sign-in could not be verified. Reopen the Mini App and try again.',
