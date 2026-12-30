@@ -34,6 +34,7 @@
   "exclude": [
     "node_modules",
     "tests",
+    "tools",
     "tools/**/*.test.ts",
     "catalog-update",
     "telegram-import-script (2)",
