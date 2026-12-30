@@ -22,6 +22,7 @@ export type ScheduleValues = {
   readingDays: number[];
   attendanceDay: number;
   attendanceTime: string;
+  attendanceCloseTime: string;
 };
 
 export type PaceGroupScheduleRow = {
@@ -31,6 +32,7 @@ export type PaceGroupScheduleRow = {
   readingDays: number[];
   attendanceDay: number;
   attendanceTime: string;
+  attendanceCloseTime: string;
 };
 
 export type BatchSettingsPageData = {
@@ -40,6 +42,7 @@ export type BatchSettingsPageData = {
     readingDays: number[];
     attendanceDay: number;
     attendanceTime: string;
+    attendanceCloseTime: string;
   };
   paceGroups: PaceGroupScheduleRow[];
   breaks: BatchBreakWithScope[];
@@ -55,6 +58,7 @@ export type PaceGroupSettingsPageData = {
     readingDays: number[];
     attendanceDay: number;
     attendanceTime: string;
+    attendanceCloseTime: string;
   };
   breaks: BatchBreakWithScope[];
 };
@@ -72,6 +76,7 @@ export async function getBatchSettingsPageData(
       readingDays: batches.readingDays,
       attendanceDay: batches.attendanceDay,
       attendanceTime: batches.attendanceTime,
+      attendanceCloseTime: batches.attendanceCloseTime,
     })
     .from(batches)
     .where(eq(batches.id, batchId))
@@ -88,6 +93,7 @@ export async function getBatchSettingsPageData(
         readingDays: paceGroups.readingDays,
         attendanceDay: paceGroups.attendanceDay,
         attendanceTime: paceGroups.attendanceTime,
+        attendanceCloseTime: paceGroups.attendanceCloseTime,
       })
       .from(paceGroups)
       .where(
@@ -121,6 +127,7 @@ export async function getPaceGroupSettingsPageData(
       readingDays: paceGroups.readingDays,
       attendanceDay: paceGroups.attendanceDay,
       attendanceTime: paceGroups.attendanceTime,
+      attendanceCloseTime: paceGroups.attendanceCloseTime,
     })
     .from(paceGroups)
     .innerJoin(batches, eq(batches.id, paceGroups.batchId))
@@ -155,6 +162,7 @@ export async function updateBatchSchedule(
         readingDays: normalizedDays,
         attendanceDay: schedule.attendanceDay,
         attendanceTime: schedule.attendanceTime,
+        attendanceCloseTime: schedule.attendanceCloseTime,
         updatedAt: now,
       })
       .where(eq(batches.id, batchId))
@@ -163,6 +171,7 @@ export async function updateBatchSchedule(
         readingDays: batches.readingDays,
         attendanceDay: batches.attendanceDay,
         attendanceTime: batches.attendanceTime,
+        attendanceCloseTime: batches.attendanceCloseTime,
       });
 
     if (!updatedBatch) {
@@ -175,6 +184,7 @@ export async function updateBatchSchedule(
         readingDays: normalizedDays,
         attendanceDay: schedule.attendanceDay,
         attendanceTime: schedule.attendanceTime,
+        attendanceCloseTime: schedule.attendanceCloseTime,
         updatedAt: now,
       })
       .where(eq(paceGroups.batchId, batchId))
@@ -229,6 +239,7 @@ export async function updatePaceGroupSchedule(
       readingDays: normalizedDays,
       attendanceDay: schedule.attendanceDay,
       attendanceTime: schedule.attendanceTime,
+      attendanceCloseTime: schedule.attendanceCloseTime,
       updatedAt: new Date(),
     })
     .where(and(eq(paceGroups.id, paceGroupId), eq(paceGroups.batchId, batchId)))
@@ -238,6 +249,7 @@ export async function updatePaceGroupSchedule(
       readingDays: paceGroups.readingDays,
       attendanceDay: paceGroups.attendanceDay,
       attendanceTime: paceGroups.attendanceTime,
+      attendanceCloseTime: paceGroups.attendanceCloseTime,
     });
 
   return updated;

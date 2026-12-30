@@ -1,0 +1,2 @@
+ALTER TABLE "batches" ADD COLUMN "attendance_close_time" text DEFAULT '23:59' NOT NULL;--> statement-breakpoint
+ALTER TABLE "pace_groups" ADD COLUMN "attendance_close_time" text DEFAULT '23:59' NOT NULL;

@@ -25,6 +25,9 @@ export const batches = pgTable(
     readingDays: integer('reading_days').array().notNull(),
     attendanceDay: integer('attendance_day').notNull(),
     attendanceTime: text('attendance_time').notNull().default('20:00'),
+    attendanceCloseTime: text('attendance_close_time')
+      .notNull()
+      .default('23:59'),
     telegramTopicSyncMode: telegramTopicSyncModeEnum('telegram_topic_sync_mode')
       .notNull()
       .default('manual'),

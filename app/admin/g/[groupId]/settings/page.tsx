@@ -40,6 +40,7 @@ export default async function PaceGroupSettingsPage({ params }: Props) {
           readingDays: data.group.readingDays,
           attendanceDay: data.group.attendanceDay,
           attendanceTime: data.group.attendanceTime,
+          attendanceCloseTime: data.group.attendanceCloseTime,
         }}
         currentGroup={{
           id: data.group.id,
@@ -47,6 +48,7 @@ export default async function PaceGroupSettingsPage({ params }: Props) {
           readingDays: data.group.readingDays,
           attendanceDay: data.group.attendanceDay,
           attendanceTime: data.group.attendanceTime,
+          attendanceCloseTime: data.group.attendanceCloseTime,
         }}
         initialBreaks={data.breaks}
         role="pace_admin"

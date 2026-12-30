@@ -3,6 +3,7 @@
 import { SettingsAndOffsetsView } from '@/components/admin/settings/settings-and-offsets-view';
 import type { PaceGroupScheduleRow } from '@/lib/services/batches/batch-settings';
 import type { BatchBreakWithScope } from '@/lib/services/batches/breaks';
+import { DEFAULT_ATTENDANCE_CLOSE_TIME } from '@/lib/validations/batch-settings';
 
 export function BatchSettingsForm({
   batchId,
@@ -10,6 +11,7 @@ export function BatchSettingsForm({
   readingDays,
   attendanceDay,
   attendanceTime,
+  attendanceCloseTime = DEFAULT_ATTENDANCE_CLOSE_TIME,
   paceGroups = [],
   initialBreaks = [],
   role = 'batch_admin',
@@ -19,6 +21,7 @@ export function BatchSettingsForm({
   readingDays: number[];
   attendanceDay: number;
   attendanceTime: string;
+  attendanceCloseTime?: string;
   paceGroups?: PaceGroupScheduleRow[];
   initialBreaks?: BatchBreakWithScope[];
   role?: 'super_admin' | 'batch_admin' | 'pace_admin';
@@ -31,6 +34,7 @@ export function BatchSettingsForm({
         readingDays,
         attendanceDay,
         attendanceTime,
+        attendanceCloseTime,
       }}
       paceGroups={paceGroups}
       initialBreaks={initialBreaks}

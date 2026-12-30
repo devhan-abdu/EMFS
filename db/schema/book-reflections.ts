@@ -1,9 +1,8 @@
 import { relations, sql } from 'drizzle-orm';
 import {
   bigint,
-  check,
+  foreignKey,
   index,
-  integer,
   pgEnum,
   pgTable,
   text,
@@ -12,7 +11,7 @@ import {
   uuid,
 } from 'drizzle-orm/pg-core';
 
-import { batches } from './batches';
+import { attendanceWeeks } from './attendance';
 import { books } from './books';
 import { paceGroups } from './pace-groups';
 import { profiles } from './users';
@@ -31,9 +30,6 @@ export const bookReflections = pgTable(
     profileId: uuid('profile_id')
       .notNull()
       .references(() => profiles.id, { onDelete: 'cascade' }),
-    batchId: uuid('batch_id')
-      .notNull()
-      .references(() => batches.id, { onDelete: 'cascade' }),
     paceGroupId: uuid('pace_group_id')
       .notNull()
       .references(() => paceGroups.id, { onDelete: 'cascade' }),
@@ -44,42 +40,53 @@ export const bookReflections = pgTable(
       .notNull()
       .default('public'),
     content: text('content').notNull(),
-    attendanceNumber: integer('attendance_number'),
+    /** null = not an attendance reflection */
+    weekId: uuid('week_id'),
     telegramChatId: text('telegram_chat_id').notNull(),
     telegramMessageId: bigint('telegram_message_id', {
       mode: 'number',
     }).notNull(),
-    postedAt: timestamp('posted_at').notNull(),
-    createdAt: timestamp('created_at').notNull().defaultNow(),
-    updatedAt: timestamp('updated_at').notNull().defaultNow(),
+    postedAt: timestamp('posted_at', { withTimezone: true }).notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true })
+      .notNull()
+      .defaultNow()
+      .$onUpdate(() => new Date()),
   },
   (table) => [
     uniqueIndex('book_reflections_telegram_source_unique_idx').on(
       table.telegramChatId,
       table.telegramMessageId,
     ),
-    uniqueIndex('book_reflections_attendance_unique_idx')
-      .on(
-        table.profileId,
-        table.paceGroupId,
-        table.bookId,
-        table.attendanceNumber,
-      )
+    // The week must belong to the same pace group and book as the reflection.
+    foreignKey({
+      name: 'book_reflections_week_fk',
+      columns: [table.weekId, table.paceGroupId, table.bookId],
+      foreignColumns: [
+        attendanceWeeks.id,
+        attendanceWeeks.paceGroupId,
+        attendanceWeeks.bookId,
+      ],
+    }),
+    uniqueIndex('book_reflections_week_profile_unique_idx')
+      .on(table.weekId, table.profileId)
       .where(
-        sql`${table.attendanceNumber} IS NOT NULL AND ${table.visibility} = 'public'`,
+        sql`${table.weekId} IS NOT NULL AND ${table.visibility} = 'public'`,
       ),
+    // For counting all submissions of a week (public and private).
+    index('book_reflections_week_profile_idx').on(
+      table.weekId,
+      table.profileId,
+    ),
     index('book_reflections_batch_group_book_idx').on(
-      table.batchId,
       table.paceGroupId,
       table.bookId,
     ),
     index('book_reflections_profile_posted_at_idx').on(
       table.profileId,
       table.postedAt,
-    ),
-    check(
-      'book_reflections_attendance_number_check',
-      sql`${table.attendanceNumber} IS NULL OR ${table.attendanceNumber} > 0`,
     ),
   ],
 );
@@ -91,10 +98,6 @@ export const bookReflectionsRelations = relations(
       fields: [bookReflections.profileId],
       references: [profiles.id],
     }),
-    batch: one(batches, {
-      fields: [bookReflections.batchId],
-      references: [batches.id],
-    }),
     paceGroup: one(paceGroups, {
       fields: [bookReflections.paceGroupId],
       references: [paceGroups.id],
@@ -102,6 +105,10 @@ export const bookReflectionsRelations = relations(
     book: one(books, {
       fields: [bookReflections.bookId],
       references: [books.id],
+    }),
+    week: one(attendanceWeeks, {
+      fields: [bookReflections.weekId],
+      references: [attendanceWeeks.id],
     }),
   }),
 );

@@ -10,6 +10,7 @@ export * from './pace-group-memberships';
 export * from './pace-member-assignments';
 export * from './membership-move-audit';
 export * from './daily-tasks';
+export * from './attendance';
 export * from './telegram-task-deliveries';
 export * from './applications';
 export * from './waitlist';

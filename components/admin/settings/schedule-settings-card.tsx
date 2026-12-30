@@ -23,7 +23,10 @@ import {
   MultiWeekdayPicker,
   SingleWeekdayPicker,
 } from '@/components/admin/settings/weekday-picker';
-import { formatWeekdayList } from '@/lib/validations/batch-settings';
+import {
+  DEFAULT_ATTENDANCE_CLOSE_TIME,
+  formatWeekdayList,
+} from '@/lib/validations/batch-settings';
 
 interface ScheduleSettingsCardProps {
   batchId: string;
@@ -32,6 +35,7 @@ interface ScheduleSettingsCardProps {
   initialReadingDays: number[];
   initialAttendanceDay: number;
   initialAttendanceTime: string;
+  initialAttendanceCloseTime?: string;
   paceGroupCount?: number;
   role: 'super_admin' | 'batch_admin' | 'pace_admin';
   onDirtyChange?: (isDirty: boolean) => void;
@@ -45,12 +49,14 @@ export function ScheduleSettingsCard({
   initialReadingDays,
   initialAttendanceDay,
   initialAttendanceTime,
+  initialAttendanceCloseTime = DEFAULT_ATTENDANCE_CLOSE_TIME,
   paceGroupCount = 0,
   role,
   onDirtyChange,
   onSettingsSaved,
 }: ScheduleSettingsCardProps) {
   const timeInputId = useId();
+  const closeTimeInputId = useId();
   const formRef = useRef<HTMLFormElement>(null);
   const confirmedPropagationRef = useRef(false);
 
@@ -61,6 +67,8 @@ export function ScheduleSettingsCard({
   const [selectedAttendanceTime, setSelectedAttendanceTime] = useState<string>(
     initialAttendanceTime,
   );
+  const [selectedAttendanceCloseTime, setSelectedAttendanceCloseTime] =
+    useState<string>(initialAttendanceCloseTime);
   const [showPropagateDialog, setShowPropagateDialog] = useState(false);
 
   const isGroupScope = paceGroupId !== null;
@@ -85,6 +93,11 @@ export function ScheduleSettingsCard({
 
   const handleAttendanceTimeChange = (time: string) => {
     setSelectedAttendanceTime(time);
+    onDirtyChange?.(true);
+  };
+
+  const handleAttendanceCloseTimeChange = (time: string) => {
+    setSelectedAttendanceCloseTime(time);
     onDirtyChange?.(true);
   };
 
@@ -222,6 +235,32 @@ export function ScheduleSettingsCard({
                     </p>
                   ) : null}
                 </div>
+
+                <div className="space-y-2">
+                  <Label
+                    htmlFor={closeTimeInputId}
+                    className="flex items-center gap-2 text-sm font-medium"
+                  >
+                    <Clock className="size-4 shrink-0 text-muted-foreground" />
+                    Attendance close time (Africa/Addis_Ababa)
+                  </Label>
+                  <Input
+                    id={closeTimeInputId}
+                    name="attendanceCloseTime"
+                    type="time"
+                    value={selectedAttendanceCloseTime}
+                    onChange={(e) =>
+                      handleAttendanceCloseTimeChange(e.target.value)
+                    }
+                    className="w-full sm:w-48"
+                    required
+                  />
+                  {fieldErrors.attendanceCloseTime?.[0] ? (
+                    <p className="text-xs text-destructive">
+                      {fieldErrors.attendanceCloseTime[0]}
+                    </p>
+                  ) : null}
+                </div>
               </div>
             </div>
 
@@ -272,9 +311,9 @@ export function ScheduleSettingsCard({
             <AlertDialogTitle>Update all pace groups?</AlertDialogTitle>
             <AlertDialogDescription>
               Saving this batch schedule will update the reading days,
-              attendance day, and attendance deadline for all pace groups in
-              this batch. Past reading tasks and attendance records will not be
-              changed.
+              attendance day, and attendance open/close times for all pace
+              groups in this batch. Past reading tasks and attendance records
+              will not be changed.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

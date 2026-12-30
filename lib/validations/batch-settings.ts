@@ -13,6 +13,9 @@ export const WEEKDAY_OPTIONS = [
 export const DEFAULT_READING_DAYS: number[] = [1, 2, 3, 4, 5];
 export const DEFAULT_ATTENDANCE_DAY = 6;
 export const DEFAULT_ATTENDANCE_TIME = '20:00';
+export const DEFAULT_ATTENDANCE_CLOSE_TIME = '23:59';
+
+const HH_MM_TIME_REGEX = /^([01]\d|2[0-3]):[0-5]\d$/;
 
 export function getWeekdayShortLabel(day: number): string {
   return WEEKDAY_OPTIONS.find((opt) => opt.value === day)?.shortLabel ?? '';
@@ -46,10 +49,12 @@ export const attendanceDaySchema = weekdayIndexSchema;
 export const attendanceTimeSchema = z
   .string()
   .trim()
-  .regex(
-    /^([01]\d|2[0-3]):[0-5]\d$/,
-    'Attendance time must be in HH:MM format',
-  );
+  .regex(HH_MM_TIME_REGEX, 'Attendance time must be in HH:MM format');
+
+export const attendanceCloseTimeSchema = z
+  .string()
+  .trim()
+  .regex(HH_MM_TIME_REGEX, 'Attendance close time must be in HH:MM format');
 
 export const scheduleFieldsRefinement = (
   data: { readingDays: number[]; attendanceDay: number },
@@ -76,6 +81,9 @@ export const updateScheduleSettingsSchema = z
     readingDays: readingDaysSchema,
     attendanceDay: attendanceDaySchema,
     attendanceTime: attendanceTimeSchema.default(DEFAULT_ATTENDANCE_TIME),
+    attendanceCloseTime: attendanceCloseTimeSchema.default(
+      DEFAULT_ATTENDANCE_CLOSE_TIME,
+    ),
   })
   .superRefine(scheduleFieldsRefinement);
 

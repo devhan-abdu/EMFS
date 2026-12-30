@@ -24,6 +24,28 @@ export function productDateKey(
   return productDateFormatter.format(d);
 }
 
+const DATE_KEY_REGEX = /^\d{4}-\d{2}-\d{2}$/;
+const CLOSE_TIME_REGEX = /^([01]\d|2[0-3]):[0-5]\d$/;
+
+/**
+ * Computes the UTC Date instant for a given YYYY-MM-DD DateKey and HH:MM close time
+ * in the canonical product timezone ('Africa/Addis_Ababa', UTC+03:00).
+ */
+export function attendanceCloseAtForDate(
+  dateKey: DateKey,
+  closeTime: string,
+): Date {
+  const normalizedDate = dateKey.slice(0, 10);
+  const normalizedTime = closeTime.trim();
+  if (!DATE_KEY_REGEX.test(normalizedDate)) {
+    throw new Error(`Invalid dateKey "${dateKey}"; expected YYYY-MM-DD`);
+  }
+  if (!CLOSE_TIME_REGEX.test(normalizedTime)) {
+    throw new Error(`Invalid closeTime "${closeTime}"; expected HH:MM`);
+  }
+  return new Date(`${normalizedDate}T${normalizedTime}:00+03:00`);
+}
+
 /**
  * Normalizes Date or string into canonical YYYY-MM-DD DateKey format.
  */

@@ -19,6 +19,7 @@ interface SettingsAndOffsetsViewProps {
     readingDays: number[];
     attendanceDay: number;
     attendanceTime: string;
+    attendanceCloseTime: string;
   };
   paceGroups?: PaceGroupScheduleRow[];
   initialBreaks: BatchBreakWithScope[];
@@ -30,6 +31,7 @@ interface SettingsAndOffsetsViewProps {
     readingDays: number[];
     attendanceDay: number;
     attendanceTime: string;
+    attendanceCloseTime: string;
   };
 }
 
@@ -77,11 +79,13 @@ export function SettingsAndOffsetsView({
           readingDays: activeGroup.readingDays,
           attendanceDay: activeGroup.attendanceDay,
           attendanceTime: activeGroup.attendanceTime,
+          attendanceCloseTime: activeGroup.attendanceCloseTime,
         }
       : {
           readingDays: batch.readingDays,
           attendanceDay: batch.attendanceDay,
           attendanceTime: batch.attendanceTime,
+          attendanceCloseTime: batch.attendanceCloseTime,
         };
 
   return (
@@ -99,13 +103,14 @@ export function SettingsAndOffsetsView({
       ) : null}
 
       <ScheduleSettingsCard
-        key={`settings-${activeScopeId}-${activeSchedule.readingDays.join(',')}-${activeSchedule.attendanceDay}-${activeSchedule.attendanceTime}`}
+        key={`settings-${activeScopeId}-${activeSchedule.readingDays.join(',')}-${activeSchedule.attendanceDay}-${activeSchedule.attendanceTime}-${activeSchedule.attendanceCloseTime}`}
         batchId={batch.id}
         paceGroupId={isGroupScope ? activeScopeId : null}
         scopeLabel={scopeLabel}
         initialReadingDays={activeSchedule.readingDays}
         initialAttendanceDay={activeSchedule.attendanceDay}
         initialAttendanceTime={activeSchedule.attendanceTime}
+        initialAttendanceCloseTime={activeSchedule.attendanceCloseTime}
         paceGroupCount={paceGroups.length}
         role={role}
         onDirtyChange={setIsFormDirty}

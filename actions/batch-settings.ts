@@ -45,6 +45,7 @@ export type ScheduleSettingsActionState = {
     readingDays: number[];
     attendanceDay: number;
     attendanceTime: string;
+    attendanceCloseTime: string;
     updatedPaceGroupCount?: number;
   };
 } | null;
@@ -89,6 +90,7 @@ export async function saveScheduleSettingsAction(
   // 2. Validate input with Zod
   const attendanceDayRaw = formData.get('attendanceDay');
   const attendanceTimeRaw = formData.get('attendanceTime');
+  const attendanceCloseTimeRaw = formData.get('attendanceCloseTime');
 
   const parsed = updateScheduleSettingsSchema.safeParse({
     batchId,
@@ -101,6 +103,11 @@ export async function saveScheduleSettingsAction(
     attendanceTime:
       typeof attendanceTimeRaw === 'string' && attendanceTimeRaw.trim() !== ''
         ? attendanceTimeRaw.trim()
+        : undefined,
+    attendanceCloseTime:
+      typeof attendanceCloseTimeRaw === 'string' &&
+      attendanceCloseTimeRaw.trim() !== ''
+        ? attendanceCloseTimeRaw.trim()
         : undefined,
   });
 
@@ -117,6 +124,7 @@ export async function saveScheduleSettingsAction(
     readingDays,
     attendanceDay,
     attendanceTime,
+    attendanceCloseTime,
   } = parsed.data;
 
   // 3. Persist directly in PostgreSQL
@@ -129,6 +137,7 @@ export async function saveScheduleSettingsAction(
           readingDays,
           attendanceDay,
           attendanceTime,
+          attendanceCloseTime,
         },
       );
 
@@ -147,6 +156,7 @@ export async function saveScheduleSettingsAction(
           readingDays: updated.readingDays,
           attendanceDay: updated.attendanceDay,
           attendanceTime: updated.attendanceTime,
+          attendanceCloseTime: updated.attendanceCloseTime,
         },
       };
     }
@@ -155,6 +165,7 @@ export async function saveScheduleSettingsAction(
       readingDays,
       attendanceDay,
       attendanceTime,
+      attendanceCloseTime,
     });
 
     revalidatePath(`/admin/b/${validBatchId}`);
@@ -172,6 +183,7 @@ export async function saveScheduleSettingsAction(
         readingDays: updated.readingDays,
         attendanceDay: updated.attendanceDay,
         attendanceTime: updated.attendanceTime,
+        attendanceCloseTime: updated.attendanceCloseTime,
         updatedPaceGroupCount: updated.updatedPaceGroupCount,
       },
     };
