@@ -26,6 +26,8 @@ export const metadata: Metadata = {
   icons: { icon: '/favicon.ico' },
 };
 
+const themeInitScript = `(()=>{try{var d=document.documentElement,t=localStorage.getItem('theme')||'system',r=t==='system'?(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'):t;d.classList.remove('light','dark');d.classList.add(r);if(r==='light'||r==='dark')d.style.colorScheme=r;}catch{}})();`;
+
 export default function RootLayout({
   children,
 }: {
@@ -37,6 +39,9 @@ export default function RootLayout({
       className={`${fraunces.variable} ${jakarta.variable}`}
       suppressHydrationWarning
     >
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: themeInitScript }} />
+      </head>
       <body>
         <ThemeProvider
           attribute="class"
