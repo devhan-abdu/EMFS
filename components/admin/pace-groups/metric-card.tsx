@@ -1,4 +1,5 @@
 import { Card, CardContent } from '@/components/ui/card';
+
 export function MetricCard({
   icon,
   label,
@@ -11,18 +12,27 @@ export function MetricCard({
   footer?: React.ReactNode;
 }) {
   return (
-    <Card className="card-soft">
-      <CardContent className="space-y-2 p-6">
-        <span className="flex size-10 items-center justify-center rounded-xl bg-accent text-primary">
-          {icon}
-        </span>
-        <p className="text-xs uppercase tracking-wide text-muted-foreground">
-          {label}
-        </p>
-        <p className="font-display text-2xl font-semibold tabular-nums text-foreground">
-          {value}
-        </p>
-        {footer}
+    <Card className="card-soft h-full min-w-0">
+      <CardContent className="flex h-full flex-col justify-between gap-2.5 p-3 sm:gap-3 sm:p-4 md:p-5">
+        <div className="flex items-start gap-2 text-muted-foreground sm:items-center sm:gap-2.5">
+          <span className="flex size-7 shrink-0 items-center justify-center rounded-lg bg-accent text-primary sm:size-9 sm:rounded-xl [&>svg]:size-3.5 sm:[&>svg]:size-4">
+            {icon}
+          </span>
+          <p className="min-w-0 line-clamp-2 text-[11px] font-medium leading-tight text-muted-foreground sm:text-xs sm:uppercase sm:tracking-wide">
+            {label}
+          </p>
+        </div>
+
+        <div className="min-w-0 space-y-1">
+          <p className="font-display text-lg font-semibold leading-tight tracking-tight tabular-nums text-foreground sm:text-xl md:text-2xl">
+            {value}
+          </p>
+          {footer ? (
+            <div className="text-[11px] leading-snug text-muted-foreground sm:text-xs">
+              {footer}
+            </div>
+          ) : null}
+        </div>
       </CardContent>
     </Card>
   );
