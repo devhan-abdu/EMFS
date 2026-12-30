@@ -12,6 +12,7 @@ export interface TaskStepItem {
   id: string;
   stepNumber: number;
   version: number;
+  availableVersions?: number[];
   startPage: number;
   endPage: number;
   content: string;
@@ -32,6 +33,23 @@ export interface TaskStepListProps {
     content: string,
     imageFile?: File | null,
   ) => Promise<boolean | void> | boolean | void;
+  onSelectVersion?: (
+    stepNumber: number,
+    version: number,
+  ) => Promise<
+    | {
+        ok: true;
+        step: {
+          id: string;
+          version: number;
+          startPage: number;
+          endPage: number;
+          content: string;
+          imageUrl: string | null;
+        };
+      }
+    | { ok: false; error: string }
+  >;
   renderEditor?: (step: TaskStepItem, onClose: () => void) => ReactNode;
   savingStepId?: string | null;
   initialActiveId?: string | null;
@@ -42,11 +60,21 @@ export function TaskStepList({
   canEdit = false,
   allowImageChange = false,
   onSaveStep,
+  onSelectVersion,
   renderEditor,
   savingStepId,
   initialActiveId = null,
 }: TaskStepListProps) {
   const [activeId, setActiveId] = useState<string | null>(initialActiveId);
+  const [loadedVersions, setLoadedVersions] = useState<
+    Record<number, TaskStepItem>
+  >({});
+  const [loadingStepNumber, setLoadingStepNumber] = useState<number | null>(
+    null,
+  );
+  const [versionErrors, setVersionErrors] = useState<Record<number, string>>(
+    {},
+  );
 
   if (steps.length === 0) {
     return (
@@ -58,8 +86,11 @@ export function TaskStepList({
 
   return (
     <div className="w-full max-w-full space-y-4">
-      {steps.map((step) => {
-        const isOpen = activeId === step.id;
+      {steps.map((baseStep) => {
+        const overrideStep = loadedVersions[baseStep.stepNumber];
+        const step =
+          baseStep.isBankStep && overrideStep ? overrideStep : baseStep;
+        const isOpen = activeId === baseStep.id;
         const isPublished = step.publicationStatus === 'published';
         const isPublishing =
           step.deliveryStatus === 'pending' ||
@@ -69,10 +100,15 @@ export function TaskStepList({
           !isPublished &&
           step.deliveryStatus !== 'sending' &&
           step.deliveryStatus !== 'sent';
+        const versions = baseStep.availableVersions ?? [step.version];
+        const showVersionSelect =
+          baseStep.isBankStep &&
+          versions.length > 1 &&
+          Boolean(onSelectVersion);
 
         return (
           <div
-            key={step.id}
+            key={baseStep.id}
             className={`w-full max-w-full min-w-0 overflow-hidden rounded-xl border transition-all ${
               isOpen
                 ? 'border-border bg-card shadow-sm'
@@ -81,7 +117,7 @@ export function TaskStepList({
           >
             {/* Step Card Header */}
             <div
-              onClick={() => setActiveId(isOpen ? null : step.id)}
+              onClick={() => setActiveId(isOpen ? null : baseStep.id)}
               className="flex w-full min-w-0 cursor-pointer items-center justify-between gap-4 p-4 select-none"
             >
               <div className="flex min-w-0 flex-1 flex-col gap-2">
@@ -141,7 +177,7 @@ export function TaskStepList({
                     variant="ghost"
                     size="icon"
                     className="size-7 shrink-0 rounded-full"
-                    onClick={() => setActiveId(isOpen ? null : step.id)}
+                    onClick={() => setActiveId(isOpen ? null : baseStep.id)}
                     aria-label={isOpen ? 'Close editor' : 'Edit step'}
                   >
                     {isOpen ? (
@@ -156,6 +192,67 @@ export function TaskStepList({
 
             {isOpen && (
               <div className="space-y-4 px-4 pb-4 pt-2">
+                {showVersionSelect ? (
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <label
+                      htmlFor={`step-version-${baseStep.stepNumber}`}
+                      className="text-xs font-medium text-muted-foreground"
+                    >
+                      Version
+                    </label>
+                    <select
+                      id={`step-version-${baseStep.stepNumber}`}
+                      value={step.version}
+                      disabled={loadingStepNumber === baseStep.stepNumber}
+                      className="h-8 rounded-md border border-border bg-background px-2 text-xs text-foreground"
+                      onChange={async (e) => {
+                        const targetVersion = Number(e.target.value);
+                        if (!onSelectVersion) return;
+                        setLoadingStepNumber(baseStep.stepNumber);
+                        setVersionErrors((prev) => {
+                          const next = { ...prev };
+                          delete next[baseStep.stepNumber];
+                          return next;
+                        });
+                        const result = await onSelectVersion(
+                          baseStep.stepNumber,
+                          targetVersion,
+                        );
+                        setLoadingStepNumber(null);
+                        if (!result.ok) {
+                          setVersionErrors((prev) => ({
+                            ...prev,
+                            [baseStep.stepNumber]: result.error,
+                          }));
+                          return;
+                        }
+                        setLoadedVersions((prev) => ({
+                          ...prev,
+                          [baseStep.stepNumber]: {
+                            ...baseStep,
+                            id: result.step.id,
+                            version: result.step.version,
+                            startPage: result.step.startPage,
+                            endPage: result.step.endPage,
+                            content: result.step.content,
+                            imageUrl: result.step.imageUrl,
+                          },
+                        }));
+                      }}
+                    >
+                      {versions.map((ver) => (
+                        <option key={ver} value={ver}>
+                          v{ver}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                ) : null}
+                {versionErrors[baseStep.stepNumber] ? (
+                  <p role="alert" className="text-xs text-destructive">
+                    {versionErrors[baseStep.stepNumber]}
+                  </p>
+                ) : null}
                 <div className="space-y-2">
                   {renderEditor && canEditStep ? (
                     renderEditor(step, () => setActiveId(null))

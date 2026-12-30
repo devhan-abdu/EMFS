@@ -20,9 +20,13 @@ vi.mock('@/lib/auth/authorize', () => ({
   requirePaceGroupAccess: mocks.requirePaceGroupAccess,
 }));
 vi.mock('@/lib/services/curriculum/task-roadmap', () => ({
+  getCurriculumStepVersion: vi.fn(),
   saveCurriculumStepVersion: mocks.saveCurriculumStepVersion,
   saveCurriculumTask: mocks.saveCurriculumTask,
   manageTaskDelivery: mocks.manageTaskDelivery,
+}));
+vi.mock('@/lib/services/catalog/cloudinary', () => ({
+  isTrustedUploadedImageUrl: vi.fn(() => true),
 }));
 vi.mock('@/lib/services/telegram/task-delivery', () => ({
   dispatchDueTelegramTaskDeliveries: mocks.dispatchDueTelegramTaskDeliveries,

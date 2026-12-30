@@ -14,6 +14,9 @@ type Props = {
   }>;
 };
 
+const first = (v?: string | string[]) => (Array.isArray(v) ? v[0] : v);
+
+/** Reading tasks only. Attendance lives on /attendance. */
 export default async function PaceGroupTasksPage({
   params,
   searchParams,
@@ -26,28 +29,22 @@ export default async function PaceGroupTasksPage({
     throw error;
   }
 
-  const workspaceData = await getPaceGroupTaskWorkspaceData(groupId);
+  const today = productDateKey(new Date());
+  const workspaceData = await getPaceGroupTaskWorkspaceData(groupId, today);
   if (!workspaceData) notFound();
-
-  const editingStepId = Array.isArray(query.editStep)
-    ? query.editStep[0]
-    : query.editStep;
-  const editingTaskId = Array.isArray(query.editTask)
-    ? query.editTask[0]
-    : query.editTask;
 
   return (
     <div className="space-y-6">
       <PageHeader
         eyebrow="Pace-group workspace"
         title="Daily tasks"
-        description={`${workspaceData.group.name} · prepare today’s task and manage the book schedule`}
+        description={`${workspaceData.group.name} · prepare today’s reading task and manage the book’s steps`}
       />
       <CurriculumTaskRoadmap
         batchId={workspaceData.group.batchId}
         group={workspaceData.roadmapGroup}
-        initialActiveId={editingTaskId ?? editingStepId}
-        today={productDateKey(new Date())}
+        initialActiveId={first(query.editTask) ?? first(query.editStep)}
+        today={today}
       />
     </div>
   );

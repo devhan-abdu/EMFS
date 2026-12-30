@@ -1,159 +1,114 @@
-import { and, count, desc, eq, lte, sql } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 
 import { db } from '@/db';
-import type { DateKey } from '@/lib/curriculum/types';
 import {
   batchDailyTasks,
-  batches,
-  books,
   curriculumSteps,
-  dailyProgress,
-  paceGroupMemberships,
-  paceGroups,
-  profiles,
+  telegramTaskDeliveries,
 } from '@/db/schema';
+import type { DateKey } from '@/lib/curriculum/types';
+import { nextRange } from '@/lib/curriculum/task-engine';
+import {
+  getAttendanceState,
+  getMemberAttendanceStats,
+} from '@/lib/services/curriculum/attendance';
+import { getBookRunway } from '@/lib/services/curriculum/book-runway';
+import {
+  countTaskDone,
+  getMembersForViewer,
+  type MemberScope,
+  type ViewerMembers,
+} from '@/lib/services/curriculum/members';
+import {
+  getPaceDayContext,
+  type PaceDayContext,
+} from '@/lib/services/curriculum/pace-day';
+
+async function getTodayTask(ctx: PaceDayContext, members: ViewerMembers) {
+  const [task] = await db
+    .select({
+      id: batchDailyTasks.id,
+      step: curriculumSteps.stepNumber,
+      status: batchDailyTasks.publicationStatus,
+      deliveryStatus: telegramTaskDeliveries.status,
+      startPage: curriculumSteps.startPage,
+      endPage: curriculumSteps.endPage,
+      content: sql<
+        string | null
+      >`coalesce(${batchDailyTasks.localCaptionOverride}, ${curriculumSteps.content})`,
+    })
+    .from(batchDailyTasks)
+    .innerJoin(
+      curriculumSteps,
+      eq(curriculumSteps.id, batchDailyTasks.curriculumStepId),
+    )
+    .leftJoin(
+      telegramTaskDeliveries,
+      eq(telegramTaskDeliveries.taskId, batchDailyTasks.id),
+    )
+    .where(
+      and(
+        eq(batchDailyTasks.paceGroupId, ctx.group.id),
+        eq(batchDailyTasks.scheduledDate, ctx.today),
+      ),
+    )
+    .limit(1);
+  if (!task) return null;
+
+  return {
+    ...task,
+    completedMembers: await countTaskDone(task.id, members.mine),
+  };
+}
 
 export async function getPaceGroupOverviewData(
   groupId: string,
   today: DateKey,
+  scope: MemberScope,
 ) {
-  const [group] = await db
-    .select({
-      id: paceGroups.id,
-      name: paceGroups.name,
-      batchName: batches.name,
-      archived: paceGroups.archived,
-      minPages: paceGroups.minPages,
-      maxPages: paceGroups.maxPages,
-      readingDays: paceGroups.readingDays,
-      bookTitle: books.title,
-      bookAuthor: books.author,
-      pageCount: books.pageCount,
-    })
-    .from(paceGroups)
-    .innerJoin(batches, eq(batches.id, paceGroups.batchId))
-    .innerJoin(books, eq(books.catalogSlotId, paceGroups.activeCatalogSlotId))
-    .where(eq(paceGroups.id, groupId))
-    .limit(1);
+  const ctx = await getPaceDayContext(groupId, today);
+  if (!ctx) return null;
 
-  if (!group) return null;
-
-  const [members, todayTaskRows, latestPublishedStepRows] = await Promise.all([
-    db
-      .select({
-        id: profiles.id,
-        firstName: profiles.firstName,
-        fatherName: profiles.fatherName,
-        grandfatherName: profiles.grandfatherName,
-      })
-      .from(paceGroupMemberships)
-      .innerJoin(profiles, eq(profiles.id, paceGroupMemberships.profileId))
-      .where(
-        and(
-          eq(paceGroupMemberships.paceGroupId, groupId),
-          eq(paceGroupMemberships.status, 'active'),
-        ),
-      ),
-    db
-      .select({
-        id: batchDailyTasks.id,
-        step: curriculumSteps.stepNumber,
-        status: batchDailyTasks.publicationStatus,
-        startPage: curriculumSteps.startPage,
-        endPage: curriculumSteps.endPage,
-        scheduledDate: batchDailyTasks.scheduledDate,
-        content: sql<string | null>`coalesce(
-            ${batchDailyTasks.localCaptionOverride},
-            ${curriculumSteps.content}
-          )`,
-      })
-      .from(batchDailyTasks)
-      .innerJoin(
-        curriculumSteps,
-        eq(curriculumSteps.id, batchDailyTasks.curriculumStepId),
-      )
-      .where(
-        and(
-          eq(batchDailyTasks.paceGroupId, groupId),
-          eq(batchDailyTasks.scheduledDate, today),
-        ),
-      )
-      .limit(1),
-    db
-      .select({
-        endPage: curriculumSteps.endPage,
-        step: curriculumSteps.stepNumber,
-      })
-      .from(batchDailyTasks)
-      .innerJoin(
-        curriculumSteps,
-        eq(curriculumSteps.id, batchDailyTasks.curriculumStepId),
-      )
-      .where(
-        and(
-          eq(batchDailyTasks.paceGroupId, groupId),
-          eq(batchDailyTasks.publicationStatus, 'published'),
-          lte(batchDailyTasks.scheduledDate, today),
-        ),
-      )
-      .orderBy(desc(batchDailyTasks.scheduledDate))
-      .limit(1),
+  const members = await getMembersForViewer(ctx.group.id, scope);
+  const [todayTask, attendance, memberAttendance, runway] = await Promise.all([
+    ctx.status.isReadingDay
+      ? getTodayTask(ctx, members)
+      : Promise.resolve(null),
+    getAttendanceState(ctx, members),
+    getMemberAttendanceStats(ctx, members),
+    getBookRunway(ctx),
   ]);
 
-  const todayTask = todayTaskRows[0] ?? null;
-  const [completionCountRow] = todayTask
-    ? await db
-        .select({ count: count() })
-        .from(dailyProgress)
-        .where(
-          and(
-            eq(dailyProgress.taskId, todayTask.id),
-            eq(dailyProgress.status, 'done'),
-          ),
-        )
-    : [{ count: 0 }];
-  const taskCompletionCount = completionCountRow?.count ?? 0;
-
-  const pagesRemaining =
-    group.pageCount === null
+  const nextReadingRange =
+    ctx.book.pageCount === null || runway.pagesRemaining === 0
       ? null
-      : Math.max(
-          0,
-          group.pageCount - (latestPublishedStepRows[0]?.endPage ?? 0),
-        );
-  const daysPerWeek = Math.max(1, Math.min(7, group.readingDays.length));
-  const cursor = latestPublishedStepRows[0]?.endPage ?? 0;
-  const daysRemaining =
-    pagesRemaining === null
-      ? null
-      : Math.ceil(
-          (Math.ceil(pagesRemaining / group.maxPages) * 7) / daysPerWeek,
+      : nextRange(
+          ctx.cursor,
+          ctx.group.minPages,
+          ctx.group.maxPages,
+          ctx.book.pageCount,
         );
 
   return {
-    ...group,
-    members: members.map((member) => ({
-      id: member.id,
-      name:
-        [member.firstName, member.fatherName, member.grandfatherName]
-          .filter(Boolean)
-          .join(' ') || 'Member',
-    })),
-    cursor,
-    currentStep: latestPublishedStepRows[0]
-      ? latestPublishedStepRows[0].step + 1
-      : null,
-    pagesRemaining,
-    daysRemaining,
-    todayTask: todayTask
-      ? {
-          step: todayTask.step,
-          status: todayTask.status,
-          startPage: todayTask.startPage,
-          endPage: todayTask.endPage,
-          content: todayTask.content,
-          completedMembers: taskCompletionCount,
-        }
-      : null,
+    today,
+    scope: scope.kind,
+    group: ctx.group,
+    book: ctx.book,
+    day: ctx.status,
+    activeBreak: ctx.activeBreak,
+    upcomingBreak: ctx.upcomingBreak,
+    nextDay: ctx.nextDay,
+    cursor: ctx.cursor,
+    currentStep: (ctx.lastPublished?.stepNumber ?? 0) + 1,
+    nextReadingRange,
+    todayTask,
+    attendance,
+    memberAttendance,
+    runway,
+    memberCount: members.mine.length,
   };
 }
+
+export type PaceOverviewData = NonNullable<
+  Awaited<ReturnType<typeof getPaceGroupOverviewData>>
+>;

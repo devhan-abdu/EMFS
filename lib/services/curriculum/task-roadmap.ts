@@ -3,7 +3,6 @@ import { and, asc, desc, eq, max, or } from 'drizzle-orm';
 import { db } from '@/db';
 import {
   batchDailyTasks,
-  batches,
   books,
   catalogSlots,
   curriculumSteps,
@@ -11,9 +10,17 @@ import {
   telegramTaskDeliveries,
 } from '@/db/schema';
 import { PRODUCT_TIMEZONE } from '@/lib/curriculum/constants';
+import {
+  describePublishBlockReason,
+  evaluateScheduleDay,
+} from '@/lib/curriculum/day-status';
 import { productDateKey } from '@/lib/curriculum/schedule';
 import { localMidnightAsUtc } from '@/lib/curriculum/task-schedule';
 import { nextRange } from '@/lib/curriculum/task-engine';
+import {
+  getActiveBreak,
+  getBreaksInRange,
+} from '@/lib/services/curriculum/pace-day';
 import {
   deleteFromCloudinary,
   isCloudinaryUrl,
@@ -112,7 +119,15 @@ async function assertStepMatchesGroup(
   return { group, step };
 }
 
-export async function getTaskRoadmapData(batchId: string) {
+export async function getTaskRoadmapData(
+  batchId: string,
+  paceGroupId?: string,
+  today = productDateKey(new Date()),
+) {
+  const groupWhere = paceGroupId
+    ? and(eq(paceGroups.batchId, batchId), eq(paceGroups.id, paceGroupId))
+    : eq(paceGroups.batchId, batchId);
+
   const groups = await db
     .select({
       id: paceGroups.id,
@@ -120,39 +135,22 @@ export async function getTaskRoadmapData(batchId: string) {
       archived: paceGroups.archived,
       minPages: paceGroups.minPages,
       maxPages: paceGroups.maxPages,
+      readingDays: paceGroups.readingDays,
+      attendanceDay: paceGroups.attendanceDay,
       activeCatalogSlotId: paceGroups.activeCatalogSlotId,
+      bookId: books.id,
       bookTitle: books.title,
       pageCount: books.pageCount,
     })
     .from(paceGroups)
     .innerJoin(books, eq(books.catalogSlotId, paceGroups.activeCatalogSlotId))
-    .where(eq(paceGroups.batchId, batchId))
+    .where(groupWhere)
     .orderBy(asc(paceGroups.name));
 
   if (groups.length === 0) return [];
 
-  const stepFilters = groups.map((group) =>
-    and(
-      eq(curriculumSteps.catalogSlotId, group.activeCatalogSlotId),
-      eq(curriculumSteps.paceSize, group.maxPages),
-    ),
-  );
-  const bankSteps = await db
-    .select({
-      id: curriculumSteps.id,
-      catalogSlotId: curriculumSteps.catalogSlotId,
-      paceSize: curriculumSteps.paceSize,
-      stepNumber: curriculumSteps.stepNumber,
-      version: curriculumSteps.version,
-      startPage: curriculumSteps.startPage,
-      endPage: curriculumSteps.endPage,
-      content: curriculumSteps.content,
-      imageUrl: curriculumSteps.imageUrl,
-    })
-    .from(curriculumSteps)
-    .where(or(...stepFilters))
-    .orderBy(asc(curriculumSteps.stepNumber), asc(curriculumSteps.version));
-
+  // Query batchDailyTasks first so each group's own tasks always have priority
+  // and carry their own step content + imageUrl without relying on bankSteps.
   const tasks = await db
     .select({
       taskId: batchDailyTasks.id,
@@ -170,6 +168,7 @@ export async function getTaskRoadmapData(batchId: string) {
       startPage: curriculumSteps.startPage,
       endPage: curriculumSteps.endPage,
       content: curriculumSteps.content,
+      stepImageUrl: curriculumSteps.imageUrl,
       bookTitle: books.title,
       deliveryId: telegramTaskDeliveries.id,
       deliveryStatus: telegramTaskDeliveries.status,
@@ -188,22 +187,83 @@ export async function getTaskRoadmapData(batchId: string) {
       telegramTaskDeliveries,
       eq(telegramTaskDeliveries.taskId, batchDailyTasks.id),
     )
-    .where(eq(paceGroups.batchId, batchId))
+    .where(groupWhere)
     .orderBy(
       asc(paceGroups.name),
       asc(batchDailyTasks.batchDayNumber),
       asc(batchDailyTasks.scheduledDate),
     );
 
+  const stepFilters = groups.map((group) =>
+    and(
+      eq(curriculumSteps.catalogSlotId, group.activeCatalogSlotId),
+      eq(curriculumSteps.paceSize, group.maxPages),
+    ),
+  );
+
+  // Fetch exactly one latest version per (catalogSlotId, paceSize, stepNumber)
+  // so admins are never overwhelmed by duplicate version cards.
+  const latestBankSteps = await db
+    .selectDistinctOn(
+      [
+        curriculumSteps.catalogSlotId,
+        curriculumSteps.paceSize,
+        curriculumSteps.stepNumber,
+      ],
+      {
+        id: curriculumSteps.id,
+        catalogSlotId: curriculumSteps.catalogSlotId,
+        paceSize: curriculumSteps.paceSize,
+        stepNumber: curriculumSteps.stepNumber,
+        version: curriculumSteps.version,
+        startPage: curriculumSteps.startPage,
+        endPage: curriculumSteps.endPage,
+        content: curriculumSteps.content,
+        imageUrl: curriculumSteps.imageUrl,
+      },
+    )
+    .from(curriculumSteps)
+    .where(or(...stepFilters))
+    .orderBy(
+      asc(curriculumSteps.catalogSlotId),
+      asc(curriculumSteps.paceSize),
+      asc(curriculumSteps.stepNumber),
+      desc(curriculumSteps.version),
+    );
+
+  // Lightweight index of version numbers per step so cards can offer on-demand version switching.
+  const versionRows = await db
+    .select({
+      catalogSlotId: curriculumSteps.catalogSlotId,
+      paceSize: curriculumSteps.paceSize,
+      stepNumber: curriculumSteps.stepNumber,
+      version: curriculumSteps.version,
+    })
+    .from(curriculumSteps)
+    .where(or(...stepFilters))
+    .orderBy(asc(curriculumSteps.stepNumber), desc(curriculumSteps.version));
+
+  // Breaks come from the shared pace-day service (same rule as publishing).
+  const breaksToday = await getBreaksInRange(db, {
+    batchId,
+    paceGroupId,
+    fromDateKey: today,
+    toDateKey: today,
+  });
+
   return groups.map((group) => {
-    const groupBankSteps = bankSteps.filter(
+    const groupBankSteps = latestBankSteps.filter(
       (step) =>
         step.catalogSlotId === group.activeCatalogSlotId &&
         step.paceSize === group.maxPages,
     );
     const groupTasks = tasks.filter((task) => task.paceGroupId === group.id);
     const lastPublishedTask = groupTasks
-      .filter((task) => task.publicationStatus === 'published')
+      .filter(
+        (task) =>
+          task.publicationStatus === 'published' &&
+          task.catalogSlotId === group.activeCatalogSlotId, // active book only
+      )
       .sort((a, b) => b.batchDayNumber - a.batchDayNumber)[0];
     const stepNumber = (lastPublishedTask?.stepNumber ?? 0) + 1;
     const bankStep = groupBankSteps.find(
@@ -219,10 +279,46 @@ export async function getTaskRoadmapData(batchId: string) {
             group.pageCount,
           );
 
+    const activeBreak =
+      breaksToday.find(
+        (b) => b.paceGroupId === null || b.paceGroupId === group.id,
+      ) ?? null;
+
+    const todayStatus = evaluateScheduleDay({
+      dateKey: today,
+      readingDays: group.readingDays,
+      attendanceDay: group.attendanceDay,
+      activeBreak: activeBreak
+        ? {
+            title: activeBreak.title,
+            startDate: activeBreak.startDate,
+            endDate: activeBreak.endDate,
+          }
+        : null,
+      lastPublishedEndPage: lastPublishedTask?.endPage ?? 0,
+      pageCount: group.pageCount,
+    });
+
+    const versionsByStep: Record<number, number[]> = {};
+    for (const row of versionRows) {
+      if (
+        row.catalogSlotId !== group.activeCatalogSlotId ||
+        row.paceSize !== group.maxPages
+      ) {
+        continue;
+      }
+      if (!versionsByStep[row.stepNumber]) {
+        versionsByStep[row.stepNumber] = [];
+      }
+      versionsByStep[row.stepNumber].push(row.version);
+    }
+
     return {
       ...group,
       bankSteps: groupBankSteps,
+      versionsByStep,
       tasks: groupTasks,
+      todayStatus,
       nextTask: {
         stepNumber,
         batchDayNumber:
@@ -241,7 +337,56 @@ export async function getTaskRoadmapData(batchId: string) {
   });
 }
 
-export async function getPaceGroupTaskWorkspaceData(paceGroupId: string) {
+export async function getCurriculumStepVersion(params: {
+  paceGroupId: string;
+  stepNumber: number;
+  version: number;
+}) {
+  const [group] = await db
+    .select({
+      activeCatalogSlotId: paceGroups.activeCatalogSlotId,
+      maxPages: paceGroups.maxPages,
+    })
+    .from(paceGroups)
+    .where(eq(paceGroups.id, params.paceGroupId))
+    .limit(1);
+
+  if (!group) {
+    throw new Error('Pace group not found.');
+  }
+
+  const [step] = await db
+    .select({
+      id: curriculumSteps.id,
+      stepNumber: curriculumSteps.stepNumber,
+      version: curriculumSteps.version,
+      startPage: curriculumSteps.startPage,
+      endPage: curriculumSteps.endPage,
+      content: curriculumSteps.content,
+      imageUrl: curriculumSteps.imageUrl,
+    })
+    .from(curriculumSteps)
+    .where(
+      and(
+        eq(curriculumSteps.catalogSlotId, group.activeCatalogSlotId),
+        eq(curriculumSteps.paceSize, group.maxPages),
+        eq(curriculumSteps.stepNumber, params.stepNumber),
+        eq(curriculumSteps.version, params.version),
+      ),
+    )
+    .limit(1);
+
+  if (!step) {
+    throw new Error('Curriculum step version not found.');
+  }
+
+  return step;
+}
+
+export async function getPaceGroupTaskWorkspaceData(
+  paceGroupId: string,
+  today = productDateKey(new Date()),
+) {
   const [group] = await db
     .select({
       id: paceGroups.id,
@@ -251,17 +396,19 @@ export async function getPaceGroupTaskWorkspaceData(paceGroupId: string) {
       maxPages: paceGroups.maxPages,
     })
     .from(paceGroups)
-    .innerJoin(batches, eq(batches.id, paceGroups.batchId))
     .where(eq(paceGroups.id, paceGroupId))
     .limit(1);
 
   if (!group) return null;
 
-  const groups = await getTaskRoadmapData(group.batchId);
+  const [roadmapGroup] = await getTaskRoadmapData(
+    group.batchId,
+    group.id,
+    today,
+  );
   return {
     group,
-    roadmapGroup:
-      groups.find((roadmapGroup) => roadmapGroup.id === group.id) ?? null,
+    roadmapGroup: roadmapGroup ?? null,
   };
 }
 
@@ -441,6 +588,7 @@ export async function saveCurriculumTask(input: SaveCurriculumTaskInput) {
           and(
             eq(batchDailyTasks.paceGroupId, group.id),
             eq(batchDailyTasks.publicationStatus, 'published'),
+            eq(curriculumSteps.catalogSlotId, group.activeCatalogSlotId), // active book only
           ),
         )
         .orderBy(desc(batchDailyTasks.batchDayNumber))
@@ -651,8 +799,47 @@ export async function manageTaskDelivery(params: {
       if (task.publicationStatus === 'published') {
         throw new Error('Task is already published.');
       }
-      if (task.scheduledDate !== productDateKey()) {
+      const todayKey = productDateKey();
+      if (task.scheduledDate !== todayKey) {
         throw new Error('Only today’s prepared task can be published here.');
+      }
+      const [book] = await tx
+        .select({ pageCount: books.pageCount })
+        .from(books)
+        .where(eq(books.catalogSlotId, group.activeCatalogSlotId))
+        .limit(1);
+      const [lastPublished] = await tx
+        .select({ endPage: curriculumSteps.endPage })
+        .from(batchDailyTasks)
+        .innerJoin(
+          curriculumSteps,
+          eq(curriculumSteps.id, batchDailyTasks.curriculumStepId),
+        )
+        .where(
+          and(
+            eq(batchDailyTasks.paceGroupId, group.id),
+            eq(batchDailyTasks.publicationStatus, 'published'),
+            eq(curriculumSteps.catalogSlotId, group.activeCatalogSlotId), // active book only
+          ),
+        )
+        .orderBy(desc(batchDailyTasks.batchDayNumber))
+        .limit(1);
+      const activeBreak = await getActiveBreak(tx, {
+        batchId: params.batchId,
+        paceGroupId: group.id,
+        dateKey: todayKey,
+      });
+      const dayStatus = evaluateScheduleDay({
+        dateKey: todayKey,
+        readingDays: group.readingDays,
+        attendanceDay: group.attendanceDay,
+        activeBreak: activeBreak ?? null,
+        lastPublishedEndPage: lastPublished?.endPage ?? 0,
+        pageCount: book?.pageCount ?? null,
+      });
+      const blockMessage = describePublishBlockReason(dayStatus);
+      if (blockMessage) {
+        throw new Error(blockMessage);
       }
       if (delivery?.status === 'sent') {
         throw new Error('Task has already been sent to Telegram.');

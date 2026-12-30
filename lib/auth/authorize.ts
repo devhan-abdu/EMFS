@@ -212,23 +212,29 @@ export async function requireBatchAccessForMoveRequest(
   return requireBatchAccess(targetGroup.batchId);
 }
 
-/**
- * Pace-group-scoped authorization:
- * - super_admin always passes.
- * - batch_admin passes if assigned to the batch that owns this pace group.
- * - pace_admin passes if assigned to THIS pace group (pace_admin_assignments table).
- */
+/** Grant that let someone through `requirePaceGroupAccess`. Order is the precedence. */
+export type PaceGroupGrant = 'super_admin' | 'batch_admin' | 'pace_admin';
+
+export async function resolvePaceGroupGrant(
+  user: CurrentUser,
+  paceGroupId: string,
+): Promise<PaceGroupGrant> {
+  const group = await loadPaceGroupOrThrow(paceGroupId);
+
+  if (user.profile.isSuperAdmin) return 'super_admin';
+  if (await isBatchAdminOf(user.profile.id, group.batchId))
+    return 'batch_admin';
+  if (await isPaceAdminOf(user.profile.id, paceGroupId)) return 'pace_admin';
+
+  forbidden('You are not assigned to this batch or pace group.');
+}
+
 export async function requirePaceGroupAccess(
   paceGroupId: string,
 ): Promise<CurrentUser> {
   const user = await requireSession();
-  const group = await loadPaceGroupOrThrow(paceGroupId);
-
-  if (user.profile.isSuperAdmin) return user;
-  if (await isBatchAdminOf(user.profile.id, group.batchId)) return user;
-  if (await isPaceAdminOf(user.profile.id, paceGroupId)) return user;
-
-  forbidden('You are not assigned to this batch or pace group.');
+  await resolvePaceGroupGrant(user, paceGroupId);
+  return user;
 }
 
 /** Any assignment grants access to the admin workspace picker. */

@@ -9,6 +9,7 @@ import {
 } from '@/lib/auth/authorize';
 import {
   cleanupOrphanedTaskImage,
+  getCurriculumStepVersion,
   manageTaskDelivery,
   saveCurriculumStepVersion,
   saveCurriculumTask,
@@ -18,6 +19,7 @@ import { uploadCoverImage } from '@/lib/services/catalog/upload-cover-image';
 import {
   curriculumStepSchema,
   curriculumTaskSchema,
+  fetchStepVersionSchema,
   manageTaskSchema,
 } from '@/lib/validations/curriculum';
 
@@ -215,6 +217,36 @@ export async function manageTaskDeliveryAction(
           ? 'Task published to Telegram.'
           : message,
     };
+  } catch (error) {
+    return { ok: false, error: getErrorMessage(error) };
+  }
+}
+
+export type FetchStepVersionResult =
+  | {
+      ok: true;
+      step: Awaited<ReturnType<typeof getCurriculumStepVersion>>;
+    }
+  | { ok: false; error: string };
+
+export async function fetchCurriculumStepVersionAction(input: {
+  paceGroupId: string;
+  stepNumber: number;
+  version: number;
+}): Promise<FetchStepVersionResult> {
+  await requireRole(ADMIN_ROLES);
+  const parsed = fetchStepVersionSchema.safeParse(input);
+  if (!parsed.success) {
+    return {
+      ok: false,
+      error: parsed.error.issues[0]?.message ?? 'Invalid step version request.',
+    };
+  }
+
+  try {
+    await requirePaceGroupAccess(parsed.data.paceGroupId);
+    const step = await getCurriculumStepVersion(parsed.data);
+    return { ok: true, step };
   } catch (error) {
     return { ok: false, error: getErrorMessage(error) };
   }

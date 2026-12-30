@@ -79,3 +79,35 @@ export const manageTaskSchema = z.object({
   taskId: z.string().uuid(),
   intent: z.enum(['retry', 'publish_now']),
 });
+
+export const fetchStepVersionSchema = z.object({
+  paceGroupId: z.string().uuid(),
+  stepNumber: z.coerce.number().int().positive(),
+  version: z.coerce.number().int().positive(),
+});
+
+export const sendAttendanceReminderSchema = z.object({
+  paceGroupId: z.string().uuid(),
+  content: z
+    .string()
+    .trim()
+    .min(1, 'Enter reminder message text.')
+    .max(4000, 'Reminder message is too long for Telegram.'),
+});
+
+export const resolveStuckWeekSchema = z.object({
+  paceGroupId: z.string().uuid(),
+  weekId: z.string().uuid(),
+  posted: z.enum(['true', 'false']).transform((v) => v === 'true'),
+});
+
+export const closeAttendanceWeekSchema = z.object({
+  paceGroupId: z.string().uuid(),
+  weekId: z.string().uuid(),
+});
+
+export const latePermissionSchema = z.object({
+  paceGroupId: z.string().uuid(),
+  weekId: z.string().uuid(),
+  profileId: z.string().uuid(),
+});

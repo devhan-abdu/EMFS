@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const mocks = vi.hoisted(() => ({
   transaction: vi.fn(),
   select: vi.fn(),
+  selectDistinctOn: vi.fn(),
   selectResults: [] as unknown[][],
   insertResults: [] as unknown[][],
   insertedValues: [] as Record<string, unknown>[],
@@ -10,7 +11,11 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock('@/db', () => ({
-  db: { transaction: mocks.transaction, select: mocks.select },
+  db: {
+    transaction: mocks.transaction,
+    select: mocks.select,
+    selectDistinctOn: mocks.selectDistinctOn,
+  },
 }));
 vi.mock('server-only', () => ({}));
 
@@ -115,6 +120,9 @@ describe('task roadmap persistence', () => {
     mocks.select.mockImplementation(() =>
       queryBuilder(mocks.selectResults.shift() ?? []),
     );
+    mocks.selectDistinctOn.mockImplementation(() =>
+      queryBuilder(mocks.selectResults.shift() ?? []),
+    );
     tx.select.mockImplementation(() =>
       queryBuilder(mocks.selectResults.shift() ?? []),
     );
@@ -137,7 +145,10 @@ describe('task roadmap persistence', () => {
     const roadmapGroup = {
       ...workspaceGroup,
       archived: false,
+      readingDays: [1, 2, 3, 4, 5, 6],
+      attendanceDay: 0,
       activeCatalogSlotId: 'slot-1',
+      bookId: 'book-1',
       bookTitle: 'A Book',
       pageCount: 100,
     };
@@ -178,16 +189,38 @@ describe('task roadmap persistence', () => {
     mocks.selectResults.push(
       [workspaceGroup],
       [roadmapGroup],
-      [bankStep],
       [task],
+      [bankStep],
+      [{ catalogSlotId: 'slot-1', paceSize: 5, stepNumber: 1, version: 1 }],
+      [],
+      [],
     );
 
-    await expect(getPaceGroupTaskWorkspaceData('group-1')).resolves.toEqual({
+    await expect(
+      getPaceGroupTaskWorkspaceData('group-1', '2026-12-21'),
+    ).resolves.toEqual({
       group: workspaceGroup,
       roadmapGroup: {
         ...roadmapGroup,
         bankSteps: [bankStep],
+        versionsByStep: { 1: [1] },
         tasks: [task],
+        todayStatus: {
+          dateKey: '2026-12-21',
+          weekday: 1,
+          isBreakDay: false,
+          breakTitle: null,
+          breakEndDate: null,
+          isAttendanceDay: false,
+          isReadingDay: true,
+          isBookCompleted: false,
+          canPrepareTask: true,
+          canPublishTask: true,
+          canSendAttendanceReminder: false,
+          blockReason: null,
+        },
+        todayAttendanceReminder: null,
+        nextAttendanceNumber: 1,
         nextTask: {
           stepNumber: 1,
           batchDayNumber: 2,
